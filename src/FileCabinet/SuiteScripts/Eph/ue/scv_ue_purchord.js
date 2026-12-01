@@ -5,10 +5,12 @@
 define([
     '../common/scv_common_current_user.js',
     '../common/scv_common_purchord.js',
+    '../common/scv_common_po_receiptdate.js',
 ],
     (
         commCurUser,
         commonPurchOrd,
+        commonPOReceiptDate,
     ) => {
         /**
          * Defines the function definition that is executed before record is loaded.
@@ -34,9 +36,10 @@ define([
         const beforeSubmit = (scriptContext) => {
             let tgType = scriptContext.type;
             let newRec = scriptContext.newRecord;
+            let oldRec = scriptContext.oldRecord;
 
             if(["create", "edit"].includes(tgType)) {
-                beforeSubmit_SetExpiredDate(newRec);
+                commonPOReceiptDate.beforeSubmit_SetExpiredDate(tgType, newRec, oldRec);
                 commCurUser.setCurrentUserEdit(newRec);
                 
                 commonPurchOrd.beforeSubmit_DefaultRateForFOC(newRec);
@@ -54,26 +57,6 @@ define([
          */
         const afterSubmit = (scriptContext) => {
 
-        }
-
-        const beforeSubmit_SetExpiredDate = (newRecord) => {
-            let sl = "item";
-            let totalLine = newRecord.getLineCount(sl);
-
-            let arrExpReceiptDate = [];
-            for(let i = 0; i < totalLine; i++) {
-                let expectedreceiptdate = newRecord.getSublistValue(sl, "expectedreceiptdate", i);
-                if(!!expectedreceiptdate) {
-                    arrExpReceiptDate.push(expectedreceiptdate);
-                }
-            }
-
-            if(arrExpReceiptDate.length > 0) {
-                let expiredDate = new Date(Math.max(...arrExpReceiptDate));
-                expiredDate.setDate(expiredDate.getDate() + 3);
-
-                newRecord.setValue("custbody_scv_expired_date", expiredDate);
-            }
         }
 
         return {beforeSubmit}

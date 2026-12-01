@@ -54,16 +54,7 @@ define([
         };
 
         const onRequest = (scriptContext) => {
-            const rec = record.load({
-                type: "transferorder",
-                id: 2269086
-            });
-            let objIlIntMap = constIlIntMap.getDataIlIntMapByRecType(rec.type);
-            if(!objIlIntMap?.id) return;
-            let sqlQuery = objIlIntMap.custrecord_scv_il_intmap_sqlquery;
             
-            let objRecData = commonItgEco.queryDataSourceByRecId(sqlQuery, rec.id);
-            log.error("objRecData", objRecData);
             // if(!!objRecData?.id) {
                 // let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
                 // log.error("auditId", auditId);

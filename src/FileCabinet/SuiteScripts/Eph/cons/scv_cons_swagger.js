@@ -50,7 +50,16 @@ define([
 
             let scriptInit = `
                 const row = document.getElementById("tr_fg_${fieldGrpId}");
-                row.lastElementChild.style.setProperty("display", "none", "important")
+                if (row && row.lastElementChild) row.lastElementChild.style.setProperty("display", "none", "important");
+                const swaggerEl = document.getElementById("${swaggerId}");
+                if (swaggerEl) {
+                    swaggerEl.addEventListener("click", (e) => {
+                        const btn = e.target.closest("button");
+                        if (btn && btn.getAttribute("type") !== "button") {
+                            btn.setAttribute("type", "button");
+                        }
+                    }, true);
+                }
                 SwaggerUIBundle({
                     dom_id: "#${swaggerId}",
                     layout: "BaseLayout",
