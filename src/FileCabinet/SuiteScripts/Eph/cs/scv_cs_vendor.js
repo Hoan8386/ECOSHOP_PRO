@@ -2,15 +2,16 @@
  * =======================================================================================
  *  Date                Author                  Description
  *  07 Jan 2025         Phu Pham                Move code lấy thông tin mã số thuế từ Aeon Delight from ms. Thắm (https://app.clickup.com/t/86cxjwq50)
+ *  30 Nov 2026         Hoan Nguyen             saveRecord: alert khi trùng Tax Number / TIN from mrs.Quỳnh (https://app.clickup.com/t/3773072/14yhnhmjkjv)
  */
 /**
  * @NApiVersion 2.1
  * @NScriptType ClientScript
  * @NModuleScope SameAccount
  */
-define(['../cons/scv_cons_search_info_mst.js'],
+define(['../cons/scv_cons_search_info_mst.js' , '../common/scv_common_vendor.js'],
 
-function(constSearchTaxNo) {
+function(constSearchTaxNo,commonVendor) {
     
     /**
      * Function to be executed after page is initialized.
@@ -23,6 +24,7 @@ function(constSearchTaxNo) {
      */
     function pageInit(scriptContext) {
         // constSearchTaxNo.updateFieldsToUpper();
+        commonVendor.pageInit_SetPageMode(scriptContext);
     }
 
     /**
@@ -51,14 +53,14 @@ function(constSearchTaxNo) {
      * @since 2015.2
      */
     function saveRecord(scriptContext) {
-
+         return commonVendor.saveRecord_CheckDuplicateTaxNumberTIN(scriptContext);
     }
 
     return {
         pageInit: pageInit,
         fieldChanged: fieldChanged,
         // postSourcing: postSourcing,
-        // saveRecord: saveRecord
+        saveRecord: saveRecord
     };
     
 });
