@@ -1,4 +1,11 @@
 /**
+ * Nội dung:
+ * Key:
+ * =======================================================================================
+ *  Date                Author                  Description.
+ *  03 Dec 2026         Phu Pham                Tạo và đồng bộ Container No (customrecord_scv_cont_no) ở afterSubmit khi create/edit PO
+ */
+/**
  * @NApiVersion 2.1
  * @NScriptType UserEventScript
  */
@@ -56,9 +63,14 @@ define([
          * @since 2015.2
          */
         const afterSubmit = (scriptContext) => {
+            let tgType = scriptContext.type;
+            let newRec = scriptContext.newRecord;
 
+            if(["create", "edit"].includes(tgType)) {
+                commonPurchOrd.afterSubmit_CreateContainerNo(newRec);
+            }
         }
 
-        return {beforeSubmit}
+        return {beforeSubmit, afterSubmit}
 
     });

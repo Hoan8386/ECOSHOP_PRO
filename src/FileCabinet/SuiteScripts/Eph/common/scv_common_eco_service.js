@@ -342,6 +342,21 @@ define([
             };
         }
 
+        const getDataObjItemSpections = (objRecData, rectype) => {
+            const itemSpecRec = getCurrentRecord(rectype, objRecData.id);
+            let isinactive = itemSpecRec.getValue("isinactive");
+
+            return {
+                "externalId": objRecData.id.toString(),
+                "name": itemSpecRec.getValue("name"),
+                "sourceExternalId": itemSpecRec.getValue("externalid"),
+                "isActive": !isinactive,
+                "isInspectionHoldItem": itemSpecRec.getValue("custrecord_scv_item_inspect_hold_item"),
+                "isRequireSelfDeclarationCertificateNumber": itemSpecRec.getValue("custrecord_scv_inspect_self_cert_number"),
+                "cartonMarking": itemSpecRec.getValue("custrecord_scv_item_inspect_carton_mark"),
+            };
+        }
+
         const getDataObjItemBrand = (objRecData, rectype) => {
             const brandRec = getCurrentRecord(rectype, objRecData.id);
             let isinactive = brandRec.getValue("isinactive");
@@ -2467,6 +2482,10 @@ define([
                 "warningInformation": itemRec.getValue("custitem_scv_warn_info") || "",
                 "ingredientDocumentRequirement": itemRec.getValue("custitem_scv_document_ingredien") || "",
                 "productDimension": itemRec.getValue("custitem_scv_dimension_product") || "",
+                "cartonMarking": itemRec.getValue("custitem_scv_item_carton_marking") || "",
+                "inspection": {
+                    "externalId": itemRec.getValue("custitem_scv_inspections") || null,
+                },
                 "isActive": !isinactive
             };
             return data;
@@ -2766,6 +2785,7 @@ define([
             "customrecord_scv_item_supply_model": getDataObjItemSupplyModel,
             "customrecord_boc_qty_restrict_grp": getDataObjItemCustomRec,
             "customrecord_boc_product_cluster": getDataObjItemCustomRec,
+            "customrecord_scv_item_inspections": getDataObjItemSpections,
 
             // ?others
             "department": getDataObjDepartment,

@@ -3,16 +3,18 @@
  *  18 Mar 2026         Phu Pham			    Init, create file
  */
 define([
-    'N/runtime', 'N/query',
+    'N/runtime', 'N/query', 'N/record',
     '../cons/scv_cons_format.js',
     '../cons/scv_cons_currency.js',
     '../cons/scv_cons_ima_purprice.js',
+    '../cons/scv_cons_cont_no.js',
 ],
     function(
-        runtime, query,
+        runtime, query, record,
         constFormat,
         constCurrency,
         constImaPurPrice,
+        constContNo,
     ) {
 
         const DefaultValue = {
@@ -214,9 +216,35 @@ define([
             return Object.values(objGroup);
         }
 
+        const afterSubmit_CreateContainerNo = (newRec) => {
+            const arrContext = [runtime.ContextType.REST_WEBSERVICES];
+            if(!arrContext.includes(runtime.executionContext)) return;
+
+            let container_no = newRec.getValue("custbody_scv_container_no");
+            if(!container_no) return;
+
+            let cont_no = newRec.getValue("custbody_scv_cont_no");
+            let cont_no_name = constContNo.getNameContNo(cont_no);
+
+            if(cont_no_name !== container_no) {
+                let existingCont = constContNo.getDataByName(container_no);
+                let contNoId = existingCont?.id || constContNo.createRecord({ name: container_no });
+
+                if(!!contNoId && contNoId != cont_no) {
+                    record.submitFields({
+                        type: newRec.type,
+                        id: newRec.id,
+                        values: { custbody_scv_cont_no: contNoId },
+                        options: { enableSourcing: false, ignoreMandatoryFields: true }
+                    });
+                }
+            }
+        }
+
         return {
             beforeSubmit_CalcRateImaPurPrice,
             beforeSubmit_DefaultRateForFOC,
+            afterSubmit_CreateContainerNo,
 
             getDataObjSearchImaPurPrice,
             getDataAppliedImaPurPriceByPO,

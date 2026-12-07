@@ -177,6 +177,11 @@ define([
             } else {
                 let objValues = { [fieldId]: externalId?.toString() };
 
+                const arrServiceItemType = ["servicesaleitem", "serviceresaleitem", "servicepurchaseitem"];
+                if(arrServiceItemType.includes(rectype)) {
+                    rectype = "serviceitem";
+                }
+
                 record.submitFields({
                     type: rectype, 
                     id: recid, 
