@@ -1,4 +1,9 @@
 /**
+ *  Date                Author                  Description
+ *  04 Dec 2026         Hoan Nguyen             Add Button 'Expense Report' tại Checks, from mrs.Ngoc(https://app.clickup.com/t/3773072/14yhnhmjt1c)
+ */
+/**
+/**
  * @NApiVersion 2.1
  * @NScriptType UserEventScript
  */
@@ -18,7 +23,7 @@ define([
          * @since 2015.2
          */
         const beforeLoad = (scriptContext) => {
-
+            commonExprept.beforeLoad_PrefillFromCheck(scriptContext);
         }
 
         /**
@@ -48,5 +53,5 @@ define([
             }
         }
 
-        return { afterSubmit }
+        return {beforeLoad, afterSubmit }
     });
