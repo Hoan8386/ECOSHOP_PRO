@@ -28,6 +28,12 @@ define([],
                             console.error('[scv_common_cont_no] set line ' + sublistId + ' #' + i, e);
                         }
                     }
+
+                    try {
+                        lineInit_SetNewLineContNo(curRec, sublistId);
+                    } catch(e) {
+                        console.error('[scv_common_cont_no] set current new line ' + sublistId, e);
+                    }
                 });
             }, 500);
         }
@@ -39,8 +45,29 @@ define([],
 
             // Chỉ áp dụng cho line mới (chưa có lineuniquekey) và đang trống
             let lineKey = curRec.getCurrentSublistValue({sublistId: sublistId, fieldId: 'lineuniquekey'});
-            if(lineKey) return;
             let lineContNo = curRec.getCurrentSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_cont_no'});
+            if(lineKey) return;
+            if(lineContNo) return;
+
+            curRec.setCurrentSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_cont_no', value: headerContNo, ignoreFieldChange: true});
+        }
+
+        function fieldChanged_SetCurLineContNo(curRec, fieldId) {
+            if(fieldId !== 'custbody_scv_cont_no') return;
+            SUBLIST_IDS.forEach(function(sublistId) {
+                try {
+                    lineInit_SetNewLineContNo(curRec, sublistId);
+                } catch(e) {
+                    console.error('[scv_common_cont_no] fieldChanged ' + sublistId, e);
+                }
+            });
+        }
+
+        function validateLine_SetLineContNo(curRec, sublistId) {
+            if(SUBLIST_IDS.indexOf(sublistId) === -1) return;
+            let headerContNo = curRec.getValue({fieldId: 'custbody_scv_cont_no'});
+            let lineContNo = curRec.getCurrentSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_cont_no'});
+            if(!headerContNo) return;
             if(lineContNo) return;
 
             curRec.setCurrentSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_cont_no', value: headerContNo, ignoreFieldChange: true});
@@ -72,6 +99,8 @@ define([],
         return {
             pageInit_SetEmptyLineContNo: pageInit_SetEmptyLineContNo,
             lineInit_SetNewLineContNo: lineInit_SetNewLineContNo,
+            fieldChanged_SetCurLineContNo: fieldChanged_SetCurLineContNo,
+            validateLine_SetLineContNo: validateLine_SetLineContNo,
             beforeSubmit_SetAllLineContNo: beforeSubmit_SetAllLineContNo,
         };
     });
