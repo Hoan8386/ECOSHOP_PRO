@@ -1,6 +1,6 @@
 /**
  * Nội dung: 
- * Version: 1.250728.9
+ * Version: 1.260813.25
  * =======================================================================================
  *  Date                Author                  Description
  *  17 Mar 2025         Huy Pham                Init & create file
@@ -29,12 +29,22 @@ const _scvForm = {
         if(!!_dataRecord.currentScript.id){
             this.currentScript.id = _dataRecord.currentScript.id;
             this.currentScript.deploymentId = _dataRecord.currentScript.deploymentId;
-            this.currentScript.url = `/app/site/hosting/scriptlet.nl?script=${_dataRecord.currentScript.id}&deploy=${_dataRecord.currentScript.deploymentId}`;
+            if(!!_dataRecord.currentScript.url){
+                this.currentScript.url = _dataRecord.currentScript.url;
+            }
+            else{
+                this.currentScript.url = `/app/site/hosting/scriptlet.nl?script=${_dataRecord.currentScript.id}&deploy=${_dataRecord.currentScript.deploymentId}`;
+            }
         }
         if(!!_dataRecord.serviceScript.id){
             this.serviceScript.id = _dataRecord.serviceScript.id;
             this.serviceScript.deploymentId = _dataRecord.serviceScript.deploymentId;
-            this.serviceScript.url = `/app/site/hosting/scriptlet.nl?script=${_dataRecord.serviceScript.id}&deploy=${_dataRecord.serviceScript.deploymentId}`;
+            if(!!_dataRecord.serviceScript.url){
+                this.serviceScript.url = _dataRecord.serviceScript.url;
+            }
+            else{
+                this.serviceScript.url = `/app/site/hosting/scriptlet.nl?script=${_dataRecord.serviceScript.id}&deploy=${_dataRecord.serviceScript.deploymentId}`;
+            }
         }
         
         this.fields = _dataRecord.fields||[];
@@ -56,7 +66,10 @@ const _scvForm = {
             return;
         }
         //TO-DO: function chạy sau pageInit
+        window._scvForm = window._scvForm ?? _scvForm;
+
         this.initInventoryDetail();
+        this.initSublistPagination();
     },
     initInventoryDetail: function () {
         if(this.infoInventoryDetail.length == 0 || typeof(_scvInventoryDetail) == "undefined") return;
@@ -92,6 +105,22 @@ const _scvForm = {
                 _scvInventoryDetail.pageInitParentInventoryDetailSublist(type, sublistId, fieldId, mappingFieldPopup, isEditable);
             }
         }
+    },
+    initSublistPagination: function () {
+        if(typeof _scvFormSublist == "undefined") return;
+
+        this.sublists.forEach(objSublist =>{
+            let pagination = objSublist?.pagination ?? {enable: true, pageSize: 1000};
+            if(!pagination?.enable) return;
+
+            if(this.currentRecord.getLineCount(objSublist.id) > 0) return;
+
+            _scvFormSublist.initSublistPage(objSublist.id, {
+                ...pagination, 
+                treeList: {...objSublist.treeList},
+                data: [],
+            });
+        });
     },
     getParameter: function() {
         let arrFields = this.fields;
@@ -194,10 +223,10 @@ const _scvForm = {
 		return progessElement;
 	},
     delay: function (ms) {
-        return new Promise(function (resolve) {
-            setTimeout(resolve, ms);
-        });
-    },
+		return new Promise(function (resolve) {
+			setTimeout(resolve, ms);
+		});
+	},
     updateProgessStatus: function(_msg){
 		jQuery("#idxProgessStatus").html(_msg);
 		jQuery(".scvProgessStatus").html(_msg);
@@ -209,6 +238,17 @@ const _scvForm = {
 			title: "Error",
 			message: _msg||"Error",
 			type: N_Message.Type.ERROR
+		}).show({duration: _duration});
+
+		return infoMsg;
+	},
+    showMsgInfo: function (_msg, _duration = 10000) {
+        let N_Message = _scvForm.modul.ui.message;
+
+		let infoMsg = N_Message.create({
+			title: "Information",
+			message: _msg||"Information",
+			type: N_Message.Type.INFORMATION
 		}).show({duration: _duration});
 
 		return infoMsg;
@@ -260,8 +300,18 @@ const _scvForm = {
             }
     
             let objReqAction = _arrReqAction[_idxExcute];
-            objReqAction.params.action = objReqAction.action;
+
+            if(!!objReqAction?.params){
+                objReqAction.params.action = objReqAction.action;
+            }
+            else{
+                objReqAction.params = {...objReqAction}
+            }
+            
             let nextExcute = _idxExcute + 1;
+
+            _scvForm.updateProgessStatus("Processing step: " + nextExcute + "/" + _arrReqAction.length);
+
             _scvForm.ajax.postAsync(_urlReq, objReqAction.params, function(_res, _paramsCallback){
                 objReqAction.data = _res.data;
     
@@ -292,14 +342,14 @@ const _scvForm = {
             _callbackErr = function(_request, _status, _error, _paramsCallback){})
         {
             if(_arrReqAction.length == 0){
-                if(typeof _callbackSucc == "function"){
+                if(typeof _callbackCompletedMulti == "function"){
                     _callbackCompletedMulti(_arrReqAction);
                 }
             }
             let cntCallData = 0;
             _arrReqAction.forEach(objAction => {
-                let paramsFunc = objAction.params;
-                paramsFunc.action = objAction.action;
+                let paramsFunc = objAction.params ?? objAction;
+                paramsFunc.action = objAction.action ?? paramsFunc.action;
     
                 _scvForm.ajax.postAsync(_urlReq, paramsFunc, function(_res, _paramsCallback){
                     cntCallData++;
@@ -314,19 +364,19 @@ const _scvForm = {
     
                     if(cntCallData < _arrReqAction.length) return;
     
-                    if(typeof _callbackSucc == "function"){
+                    if(typeof _callbackCompletedMulti == "function"){
                         _callbackCompletedMulti(_arrReqAction);
                     }
                 }, function(request, status, error, _paramsCallback){
                     cntCallData++;
     
-                    if(typeof _callbackSucc == "function"){
+                    if(typeof _callbackErr == "function"){
                         _callbackErr(request, status, error, _paramsCallback);
                     }
     
                     if(cntCallData < _arrReqAction.length) return;
     
-                    if(typeof _callbackSucc == "function"){
+                    if(typeof _callbackCompletedMulti == "function"){
                         _callbackCompletedMulti(_arrReqAction);
                     }
                 })
@@ -342,7 +392,7 @@ const _scvForm = {
         )
         {
             if(_arrReqAction.length == 0){
-                if(typeof _callbackSucc == "function"){
+                if(typeof _callbackCompletedMulti == "function"){
                     _callbackCompletedMulti(_arrReqAction);
                 }
             }
@@ -411,18 +461,19 @@ const _scvForm = {
                         _scvForm.ajax.postAsyncMultiFetchSSPage(_urlReq, _arrReqAction, _callbackCompletedMulti, _callbackSucc, _callbackErr, true, cntCallData, []);
                         return;
                     }
-                    if(typeof _callbackSucc == "function"){
+                    if(typeof _callbackCompletedMulti == "function"){
                         _callbackCompletedMulti(_arrReqAction);
                     }
                 }, function(request, status, error, _paramsCallback){
                     cntCallData++;
-                    if(typeof _callbackSucc == "function"){
+                    if(typeof _callbackErr == "function"){
+                        console.log("error params", _paramsCallback)
                         _callbackErr(request, status, error, _paramsCallback);
                     }
     
                     if(cntCallData < _arrReqAction.length) return;
     
-                    if(typeof _callbackSucc == "function"){
+                    if(typeof _callbackCompletedMulti == "function"){
                         _callbackCompletedMulti(_arrReqAction);
                     }
                 })
@@ -438,5 +489,91 @@ const _scvForm = {
         });
 
         return arrResult;
+    },
+    uuidv4: function (){
+		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+			let r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+			return v.toString(16);
+		});
+	},
+    uuidv7: function () {
+        // Lấy thời gian hiện tại (milliseconds since Unix epoch)
+        const now = Date.now();
+
+        // 48-bit timestamp (theo spec UUIDv7)
+        const timeHigh = (now / 0x100000000) >>> 0; // upper 16 bits
+        const timeLow = now >>> 0; // lower 32 bits
+
+        // 74 bits ngẫu nhiên còn lại
+        const rand = crypto.getRandomValues(new Uint8Array(10));
+
+        // Tạo mảng 16 byte (128 bit)
+        const bytes = new Uint8Array(16);
+
+        // Ghi timestamp (48 bit) vào bytes[0..5]
+        bytes[0] = (timeHigh >>> 8) & 0xff;
+        bytes[1] = timeHigh & 0xff;
+        bytes[2] = (timeLow >>> 24) & 0xff;
+        bytes[3] = (timeLow >>> 16) & 0xff;
+        bytes[4] = (timeLow >>> 8) & 0xff;
+        bytes[5] = timeLow & 0xff;
+
+        // Ghi 10 byte random còn lại
+        bytes.set(rand, 6);
+
+        // Gắn version (v7)
+        bytes[6] = (bytes[6] & 0x0f) | 0x70;
+
+        // Gắn variant (RFC 4122)
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+        // Chuyển thành chuỗi UUID dạng hex
+        const hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+        return (
+            hex.substring(0, 8) + '-' +
+            hex.substring(8, 12) + '-' +
+            hex.substring(12, 16) + '-' +
+            hex.substring(16, 20) + '-' +
+            hex.substring(20)
+        );
+    },
+    openPopupAttachFile: function(_options){
+        let custpage_recordtype = "transaction";
+        let custpage_recordid = "";
+        let custpage_folder = "";
+
+        if(typeof(_options) == "object"){
+            custpage_recordtype = _options?.custpage_recordtype || "transaction";
+            custpage_recordid = _options?.custpage_recordid || "";
+            custpage_folder = _options?.custpage_folder || "";
+        }
+        else{
+            custpage_recordid = _options;
+        }
+
+        let urlScript = `/app/site/hosting/scriptlet.nl?script=customscript_scv_sl_attachfile&deploy=customdeploy_scv_sl_attachfile`;
+        urlScript += `&custpage_recordtype=` + custpage_recordtype;
+        urlScript += `&custpage_recordid=` + custpage_recordid;
+        urlScript += `&custpage_folder=` + custpage_folder;
+        urlScript += `&isPopup=T`;
+
+        nlExtOpenWindow(urlScript, 'popupAttachFile', window.innerWidth - 500, window.innerHeight - 400, this, true, "Attach File");
+    },
+    initReadyEditor: function(_fieldId) {
+        let editor = document.getElementById(_fieldId);
+        if (!editor) return;
+
+        editor.addEventListener('keydown', function (e) {
+            if (e.key != 'Tab') return;
+            e.preventDefault();
+
+            let start = this.selectionStart;
+            let end = this.selectionEnd;
+
+            // chèn 4 space (hoặc '\t')
+            let tab = '    ';
+            this.value = this.value.substring(0, start) + tab + this.value.substring(end);
+            this.selectionStart = this.selectionEnd = start + tab.length;
+        });
     }
 };

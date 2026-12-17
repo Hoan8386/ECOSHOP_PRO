@@ -3,6 +3,7 @@
  * Key:
  * =======================================================================================
  *  Date                Author                  Description.
+ *  20 Nov 2026         Khanh Tran	 	        Init, create file. Tính Total CBM trên màn hình Item Receipt IR from Ms. Hoài (https://app.clickup.com/t/14yhnhmja2y)
  *  20 Nov 2026         Hoan Nguyen			    Auto calculate Expiration Date from ms.Ngọc(https://app.clickup.com/t/3773072/14yhnhmjayv)
  */
 /**
@@ -11,10 +12,12 @@
  * @NModuleScope SameAccount
  */
 define([
+    '../common/scv_common_cbm.js',
     '../common/scv_common_itr_exp_date.js',
 ],
 
 function(
+    commonCBM,
     commonITRExpDate,
 ) {
     /**
@@ -47,6 +50,11 @@ function(
         let fieldId = scriptContext.fieldId;
         let sublistId = scriptContext.sublistId;
         
+        if (sublistId === 'item') {
+            if (['quantity', 'custcol_scv_cbm_each'].includes(fieldId)) {
+                commonCBM.calcLineTotalCBM(curRec);
+            }
+        }
 
         commonITRExpDate.onChange_SetLineExpirationDate(curRec, sublistId, fieldId);
     }

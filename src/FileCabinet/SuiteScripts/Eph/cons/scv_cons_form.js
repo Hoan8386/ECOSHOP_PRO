@@ -1,27 +1,27 @@
 /**
  * Nội dung: 
- * Version: 1.251002.25
+ * Version: 1.260813.40
  * =======================================================================================
  *  Date                Author                  Description
  *  25 Dec 2024         Huy Pham                Init & create file
  */
-define(['N/ui/serverWidget', 'N/runtime', 'N/query', 'N/search', 'N/ui/message', 'N/file',
+define(['N/ui/serverWidget', 'N/runtime', 'N/query', 'N/search', 'N/ui/message', 'N/file', 'N/url',
     '../lib/scv_lib_function.js',
     '../olib/alasql/alasql.min@4.6.6.js',
     '../cons/scv_cons_record.js',
+    '../cons/scv_cons_file.js',
     '../cons/scv_cons_inventorydetail.js',
     '../cons/scv_cons_devextreme.js',
 ],
-function(serverWidget, runtime, query, search, message, file,
+(serverWidget, runtime, query, search, message, file, url,
     lbf,
     alasql,
     constRecord,
+    constFile,
     constInventoryDetail,
     constDX,
-) {
+) => {
     const constJQX = {};//
-	const ID = "";
-    const TYPE = "";
 	const RECORDS = {
         form: null,
         request: null,
@@ -30,6 +30,7 @@ function(serverWidget, runtime, query, search, message, file,
         sublist: {},
         fieldGroup: {},
         tab: {},
+        subTab: {},
         jqx: {},
         dx: {},
         mainKeyInventoryDetail: "",
@@ -60,7 +61,6 @@ function(serverWidget, runtime, query, search, message, file,
             alasql: "../olib/alasql/alasql.min@4.6.6.js",
             moment: "../olib/moment.js",
         },
-        suiteType: "SuiteScripts : Eph",
     }
 
     const getForm = () => {
@@ -92,6 +92,21 @@ function(serverWidget, runtime, query, search, message, file,
     const setServiceScript = (_id, _deploymentId) => {
         RECORDS.serviceScript.id = _id;
         RECORDS.serviceScript.deploymentId =_deploymentId;
+        try{
+            let curUserId = runtime.getCurrentUser().id;
+            if(curUserId == -5) return;
+
+            if(curUserId < 0){
+                RECORDS.serviceScript.url = url.resolveScript({
+                    scriptId: RECORDS.serviceScript.id,
+                    deploymentId: RECORDS.serviceScript.deploymentId,
+                    returnExternalUrl: true
+                })
+            }
+        }
+        catch(err){
+            log.error("ERROR: setServiceScript", err)
+        }
     }
 
     const write = (_dataResponse) => {
@@ -111,7 +126,7 @@ function(serverWidget, runtime, query, search, message, file,
             sublists: [],
             mainKeyInventoryDetail: RECORDS.mainKeyInventoryDetail,
             infoInventoryDetail: [],
-            webWorker: {}
+            webWorker: {},
         };
         Object.values(RECORDS.field).forEach(objField => {
             objRecordInitClient.fields.push({
@@ -124,13 +139,16 @@ function(serverWidget, runtime, query, search, message, file,
         Object.values(RECORDS.sublist).forEach(objSublist => {
             let objSublistTemp = {
                 id: objSublist.id,
+                pagination: objSublist.pagination,
+                treeList: objSublist.treeList,
                 columns: []
             };
 
             objSublist.columns.forEach(objColumn => {
                 objSublistTemp.columns.push({
                     id: objColumn.id,
-                    type: objColumn.field.type
+                    type: objColumn.field.type,
+                    displayType: objColumn.displayType,
                 });
             });
 
@@ -155,11 +173,11 @@ function(serverWidget, runtime, query, search, message, file,
         let arrFileName  = RECORDS.LIBARY_INCLUDE.map(e => e.split("/").pop());
 
         let arrUrlFile = query.runSuiteQL({
-            query: `SELECT DISTINCT a.name, a.url, a.filetype
+            query: `SELECT DISTINCT a.name, a.url, a.filetype, b.name as folder_name
             FROM file a,
                 (SELECT id, name, appfolder
                     FROM MediaItemFolder
-                    START WITH appfolder = '${RECORDS.suiteType}'
+                    START WITH appfolder = '${constFile.getCurrentAppFolder()}'
                     CONNECT BY PRIOR id = parent) b
             WHERE a.folder = b.id
                 AND a.isinactive = 'F'
@@ -168,6 +186,9 @@ function(serverWidget, runtime, query, search, message, file,
 
         for(let i = 0; i < arrUrlFile.length; i++){
             let objFile = arrUrlFile[i];
+
+            let idxFileName = RECORDS.LIBARY_INCLUDE.findIndex(_pathFile => _pathFile.indexOf(`/${objFile.folder_name}/${objFile.name}`) > -1);
+            if(idxFileName == -1) continue;
 
             if(objFile.filetype == "JAVASCRIPT"){
                 arrScript.push(`<script type="text/javascript" src="${objFile.url}"></script>`);
@@ -220,11 +241,11 @@ function(serverWidget, runtime, query, search, message, file,
         let arrFileName = arrFileWorker.map(e => e.nameFile);
 
         let arrUrlFile = query.runSuiteQL({
-            query: `SELECT DISTINCT a.name, a.url, a.filetype
+            query: `SELECT DISTINCT a.name, a.url, a.filetype, b.name as folder_name
             FROM file a,
                 (SELECT id, name, appfolder
                     FROM MediaItemFolder
-                    START WITH appfolder = '${RECORDS.suiteType}'
+                    START WITH appfolder = '${constFile.getCurrentAppFolder()}'
                     CONNECT BY PRIOR id = parent) b
             WHERE a.folder = b.id
                 AND a.isinactive = 'F'
@@ -234,12 +255,11 @@ function(serverWidget, runtime, query, search, message, file,
         let objRes = {};
 
         arrFileWorker.forEach(objFileWorker => {
-            let objUrlFile = arrUrlFile.find(e => e.name == objFileWorker.nameFile);
+            
+            let objUrlFile = arrUrlFile.find(e => e.name == objFileWorker.nameFile && objFileWorker.pathFile.indexOf(`/${e.folder_name}/`) > -1);
+
             if(!!objUrlFile){
                 objRes[objFileWorker.name] = objUrlFile.url;
-            }
-            else{
-                objRes[objFileWorker.name] = "";
             }
         });
 
@@ -260,10 +280,31 @@ function(serverWidget, runtime, query, search, message, file,
         else if(util.isArray(_webWorkerScripts)){
             _webWorkerScripts.forEach(objWebWorkerScript => {
                 Object.keys(objWebWorkerScript).forEach(scriptName => {
-                    RECORDS.webWorker[scriptName] = _webWorkerScripts[scriptName];
+                    RECORDS.webWorker[scriptName] = objWebWorkerScript[scriptName];
                 });
             });
         }
+    }
+
+    const enableChatBox = () =>{
+        addLibaryInclude([
+            "../css/scv_chatbox.css",
+            "../scripts/scv_chatbox.js",
+        ]);
+    }
+
+    const enableChart = () =>{
+        addLibaryInclude([
+            '../css/scv_chartjs.css',
+            '../scripts/scv_chartjs.js',
+            '../olib/chart.umd.min.js',
+        ]);
+    }
+
+    const enableSublistPagination = () =>{
+        addLibaryInclude([
+            '../scripts/scv_form_sublist.js',
+        ]);
     }
 
     const addLibaryInclude = (_arrLibary) => {
@@ -299,18 +340,37 @@ function(serverWidget, runtime, query, search, message, file,
         let curScript = runtime.getCurrentScript();
         RECORDS.currentScript.id = curScript.id;
         RECORDS.currentScript.deploymentId = curScript.deploymentId;
+        try{
+            let curUserId = runtime.getCurrentUser().id;
+            if(curUserId == -5) return;
+            
+            if(curUserId < 0){
+                RECORDS.currentScript.url = url.resolveScript({
+                    scriptId: RECORDS.currentScript.id,
+                    deploymentId: RECORDS.currentScript.deploymentId,
+                    returnExternalUrl: true
+                })
+            }
+        }
+        catch(err){
+            log.error("ERROR: createForm-currentScript.external", err)
+        }
 
         let optionUpdate = _optionUpdate||{};
-        optionUpdate.pinHeaderSublist = _optionUpdate.pinHeaderSublist??true;
-        optionUpdate.noWrapHeaderSublist = _optionUpdate.noWrapHeaderSublist??true;
-        optionUpdate.noWrapLineSublist = _optionUpdate.noWrapLineSublist??false;
-
-        // if(optionUpdate.pinHeaderSublist){
-        //     addPinHeaderSublist();
-        // }
+        optionUpdate.noWrapHeaderSublist = optionUpdate.noWrapHeaderSublist??true;
+        optionUpdate.noWrapLineSublist = optionUpdate.noWrapLineSublist??false;
+        optionUpdate.chart = optionUpdate.chart ?? false;
+        optionUpdate.pagination = optionUpdate.pagination ?? false;
 
         addNoWrapSubist(optionUpdate.noWrapHeaderSublist, optionUpdate.noWrapLineSublist)
 
+        if(optionUpdate.chart){
+            enableChart();
+        }
+        
+        if(optionUpdate.pagination){
+            enableSublistPagination();
+        }
         return RECORDS.form;
     }
 
@@ -381,6 +441,17 @@ function(serverWidget, runtime, query, search, message, file,
         return {id: _options.id, tab: objRes};
     }
 
+    const addSubTab = (_options) => {
+        let objRes = RECORDS.form.addSubtab(_options);
+
+        RECORDS.subTab[_options.id] = {
+            id: _options.id,
+            label: objRes
+        };
+
+        return {id: _options.id, subtab: objRes};
+    }
+
     const addField = (_options, _isMandatory = false, _optionUpdate) =>{
         let field = RECORDS.form.addField(_options);
         field.isMandatory = _isMandatory;
@@ -417,8 +488,7 @@ function(serverWidget, runtime, query, search, message, file,
         }
 
         if(["select", "multiselect"].includes(_options.type) && optionUpdate?.lookup?.data?.length > 0){
-            let hasNull = _options.type == "select" ? true : false;
-            constRecord.initLoadFieldServer(field, optionUpdate.lookup, hasNull);
+            constRecord.initLoadFieldServer(field, optionUpdate.lookup, _options.type == "select");
         }
 
         field.defaultValue = optionUpdate?.defaultValue;
@@ -440,10 +510,37 @@ function(serverWidget, runtime, query, search, message, file,
     }
 
     const addSublist = (_options) =>{
+        let columns = _options?.columns?.length > 0 ? _options.columns : [];
+
+        let pagination = _options?.pagination ? _options?.pagination : {};
+        pagination.enable = pagination?.enable ?? true;
+        pagination.pageSize = pagination?.pageSize ?? 1000;
+
+        delete _options.columns;
+        delete _options.pagination;
+        
         RECORDS.sublist[_options.id] = {
             id: _options.id,
             sublist: RECORDS.form.addSublist(_options),
-            columns: []
+            columns: [],
+            pagination: {
+                ...pagination
+            },
+        }
+
+        if(_options?.treeList?.enable){
+            let treeList = _options?.treeList ?? {};
+
+            treeList.rootValue = treeList.rootValue ?? -1;
+            treeList.keyExpr = treeList.keyExpr ?? "idxRow";
+            treeList.parentIdExpr = treeList.parentIdExpr ?? "idxRowParent";
+            treeList.autoExpandAll = treeList.autoExpandAll ?? true;
+
+            RECORDS.sublist[_options.id].treeList = treeList
+        }
+
+        if(columns.length > 0){
+            addFieldOfSublist(_options.id, columns);
         }
 
         return RECORDS.sublist[_options.id].sublist;
@@ -463,7 +560,8 @@ function(serverWidget, runtime, query, search, message, file,
                 label : objCol.label
             });
 
-            field.updateDisplayType({displayType: objCol.displayType||"inline"});
+            let displayType = objCol.displayType||"inline";
+            field.updateDisplayType({displayType: displayType});
 
             if(!!objCol.displaySize){
                 field.updateDisplaySize(objCol.displaySize);
@@ -485,7 +583,8 @@ function(serverWidget, runtime, query, search, message, file,
             columns.push({
                 id: objCol.id,
                 index: columns.length,
-                field: field
+                field: field,
+                displayType: displayType
             });
         }
 
@@ -608,8 +707,18 @@ function(serverWidget, runtime, query, search, message, file,
 			return objRes;
 		})
 
+        //#region Add link Translation for current Suitelet
+        let curScript = runtime.getCurrentScript();
+
+        /* _lstLink.push({
+            id: "",
+            url: "/app/site/hosting/scriptlet.nl?script=customscript_scv_sl_translate&deploy=customdeploy_scv_sl_translate&custpage_collection=" + curScript.id, 
+            name: "Manage Translations Current"
+        }) */
+        //#endregion
+
 		if(isShowCurSuitelet){
-			_lstLink.push({id: runtime.getCurrentScript().deploymentId, name: "Script Depoyment Current"})
+			_lstLink.push({id: curScript.deploymentId, name: "Script Deployment Current"})
 		}
 
 		try{
@@ -662,7 +771,7 @@ function(serverWidget, runtime, query, search, message, file,
 		
 		for(let i = 0; i < _lstLink.length; i++){
 			let urlPage = "";
-			let linkId = _lstLink[i].id;
+			let linkId = _lstLink[i].id ?? "";
 			if(linkId.indexOf("customsearch") === 0){
 				urlPage = "/app/common/search/searchresults.nl?searchid=" + linkId;
 			}
@@ -703,7 +812,43 @@ function(serverWidget, runtime, query, search, message, file,
     const addSubmitButton = (_options, _optionUpdate) => {
         let objRes = RECORDS.form.addSubmitButton(_options);
 
+        let optionUpdate = _optionUpdate||{};
+        if(optionUpdate?.hideButton) {
+            let randomCode = onGenCodeRandom();
+            let htmlField = RECORDS.form.addField({
+                id: 'custpage_hide_submitbtn_' + randomCode,
+                label: "html",
+                type: "INLINEHTML",
+            });
+            htmlField.defaultValue = onCreateScriptHideSubmitBtn();
+        }
+
         return objRes;
+    }
+
+    // TODO: 260518 -> Chỉ ẩn nút submit trên UI, vẫn cho phép submit data bằng POST từ client
+    const onCreateScriptHideSubmitBtn = () => {
+        return `<script>
+            hideSubmitButton();
+            function hideSubmitButton() {
+                var elSubmitter = document.getElementById('tbl_submitter')?.parentElement;
+                if (elSubmitter) {
+                    elSubmitter.style.display = 'none';
+                    var nextEleSubmit = elSubmitter?.nextElementSibling;
+                    if(nextEleSubmit) nextEleSubmit.style.display = 'none';
+                }
+
+                var interval = setInterval(function () {
+                    var elSecondary = document.getElementById('tbl_secondarysubmitter')?.parentElement;
+                    if (elSecondary) {
+                        elSecondary.style.display = 'none';
+                        var nextEleSecond = elSecondary?.nextElementSibling;
+                        if(nextEleSecond) nextEleSecond.style.display = 'none';
+                        clearInterval(interval);
+                    }
+                }, 500);
+            }
+        </script>`;
     }
     
     const addButton = (_options, _optionUpdate) => {
@@ -734,12 +879,12 @@ function(serverWidget, runtime, query, search, message, file,
             type: "INLINEHTML",
         });
         htmlField.defaultValue = `<script>
-            let _scvPrefThemeNS = document.getElementsByTagName("body")[0]?.getAttribute("data-page-theme") || "";
+            var _scvPrefThemeNS = document.getElementsByTagName("body")[0]?.getAttribute("data-page-theme") || "";
 
             if(_scvPrefThemeNS == "redwood"){
-                document.getElementById("${btnId}").setAttribute("data-button-type", "primary");
+                document.getElementById("${btnId}")?.setAttribute("data-button-type", "primary");
             }else{
-                document.getElementById("tr_${btnId}").classList.add('pgBntB');
+                document.getElementById("tr_${btnId}")?.classList?.add('pgBntB');
             }
             
             addClassSubmitBtn_${randomCode}('${btnId}');
@@ -752,7 +897,7 @@ function(serverWidget, runtime, query, search, message, file,
                     if(_scvPrefThemeNS == "redwood"){
                         document.getElementById("secondary${btnId}").setAttribute("data-button-type", "primary");
                     }else{
-                        btnSecond.classList.add('pgBntB');
+                        btnSecond.classList?.add('pgBntB');
                     }
                 }
             }
@@ -831,11 +976,11 @@ function(serverWidget, runtime, query, search, message, file,
         })
     }
 
-    const isFieldInventoryDetail = (_sublistId, _fieldId) => {
+    /* const isFieldInventoryDetail = (_sublistId, _fieldId) => {
         let index = RECORDS.inventorydetail.findIndex(e => e.sublistId == _sublistId && e.fieldId == _fieldId);
 
         return index == -1 ? false : true;
-    }
+    } */
 
     const hasFieldInventoryDetail = (_sublistId) => {
         let index = RECORDS.inventorydetail.findIndex(e => e.sublistId == _sublistId);
@@ -906,12 +1051,16 @@ function(serverWidget, runtime, query, search, message, file,
         }
 
         let itemFieldId =  objInventoryDetail.relatedFieldId.item;
-        let quantityFieldId =  objInventoryDetail.relatedFieldId.location;
-        let locationFieldId =  objInventoryDetail.relatedFieldId.quantity;
+        let quantityFieldId =  objInventoryDetail.relatedFieldId.quantity;
+        let locationFieldId =  objInventoryDetail.relatedFieldId.location;
 
         inventorydetail.custpage_item = _objResLine[itemFieldId];
         inventorydetail.custpage_quantity = _objResLine[quantityFieldId];
         inventorydetail.custpage_location = _objResLine[locationFieldId];
+
+        inventorydetail.item = _objResLine[itemFieldId];
+        inventorydetail.quantity = _objResLine[quantityFieldId];
+        inventorydetail.location = _objResLine[locationFieldId];
 
         if(!!_data){
             if(util.isObject(_data)){
@@ -953,8 +1102,8 @@ function(serverWidget, runtime, query, search, message, file,
     }
 
     const getCurrentInventoryDetailSublist = (_sublistId, _objResLine) =>{
-        let objInventoryDetail = RECORDS.inventorydetail.find(e => e.sublistId == _sublistId);
-        let fieldId = objInventoryDetail.fieldId;
+        //let objInventoryDetail = RECORDS.inventorydetail.find(e => e.sublistId == _sublistId);
+        //let fieldId = objInventoryDetail.fieldId;
         
         return _objResLine.inventorydetail;
     }
@@ -970,7 +1119,7 @@ function(serverWidget, runtime, query, search, message, file,
         let arrJqxAll = Object.values(RECORDS.jqx);
         if(arrJqxAll.length == 0) return;
 
-        constJQX.setSuiteType(RECORDS.suiteType);
+        constJQX.setSuiteType(constFile.getCurrentAppFolder());
 
         let arrJqxSplitter = arrJqxAll.filter(e => e.type == "splitter");
         let arrJqx = arrJqxAll.filter(e => e.type != "splitter");
@@ -1114,7 +1263,7 @@ function(serverWidget, runtime, query, search, message, file,
         setOptionsJqx(jqxId, _options.optionsJqx||{});
         addColumnGridJqx(jqxId, _options.columns||[]);
 
-        return RECORDS.jqx[_options.id];
+        return RECORDS.jqx[jqxId];
     }
 
     const setOptionsJqx = (_jqxId, _options) => {
@@ -1176,7 +1325,7 @@ function(serverWidget, runtime, query, search, message, file,
 
         setOptionsJqx(jqxId, _options.optionsJqx||{});
         
-        return RECORDS.jqx[_options.id];
+        return RECORDS.jqx[jqxId];
     }
 
     const addChartJqx = (_options) =>{
@@ -1208,7 +1357,7 @@ function(serverWidget, runtime, query, search, message, file,
 
         setOptionsJqx(jqxId, _options.optionsJqx||{});
 
-        return RECORDS.jqx[_options.id];
+        return RECORDS.jqx[jqxId];
     }
 
     const addMarkAllButtonsJqx = (_jqxId, _options) => {
@@ -1221,7 +1370,7 @@ function(serverWidget, runtime, query, search, message, file,
         else{
             options = _options||{};
         }
-        options.id = _dxId;
+        options.id = _jqxId;
         options.enabled = options.enabled??true;
         options.textMarkAll = options.textMarkAll??'Mark All';
         options.textUnmarkAll = options.textUnmarkAll??'Unmark All';
@@ -1241,7 +1390,7 @@ function(serverWidget, runtime, query, search, message, file,
         let arrDxAll = Object.values(RECORDS.dx);
         if(arrDxAll.length == 0) return;
 
-        constDX.setSuiteType(RECORDS.suiteType);
+        constDX.setSuiteType(constFile.getCurrentAppFolder());
 
         let arrDxSplitter = arrDxAll.filter(e => e.type == "splitter");
         let arrDx = arrDxAll.filter(e => e.type != "splitter");
@@ -1400,7 +1549,7 @@ function(serverWidget, runtime, query, search, message, file,
         addColumnGridDx(dxId, _options.columns||[]);
         addFieldGridDx(dxId, _options.fields||[]);
 
-        return RECORDS.dx[_options.id];
+        return RECORDS.dx[dxId];
     }
 
     const setOptionsDx = (_dxId, _options) => {
@@ -1453,7 +1602,7 @@ function(serverWidget, runtime, query, search, message, file,
 
         setOptionsDx(dxId, _options.optionsDx||{});
         
-        return RECORDS.dx[_options.id];
+        return RECORDS.dx[dxId];
     }
 
     const setDataDx = (_dxId, _arrData) => {
@@ -1493,12 +1642,11 @@ function(serverWidget, runtime, query, search, message, file,
     //#endregion
 
     return {
-		ID,
-		TYPE,
 		RECORDS,
         createForm,
         addTab,
         addFieldGroup,
+        addSubTab,
         addField,
         getLastField,
         addSublist,
@@ -1521,6 +1669,8 @@ function(serverWidget, runtime, query, search, message, file,
         addLibaryInclude,
         addCommonClientScript,
         addWebWorker,
+        enableChatBox,
+        enableChart,
 
         getSubmoduleInventoryDetail,
         setMainKeyInventoryDetail,

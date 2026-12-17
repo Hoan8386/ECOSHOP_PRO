@@ -17,6 +17,8 @@ define([
         constContNo,
     ) {
 
+        const ITEM_SERVICE_TYPE = "Service";
+
         const DefaultValue = {
             RATE: 0
         };
@@ -216,6 +218,25 @@ define([
             return Object.values(objGroup);
         }
 
+        const getContainerUpdatePlan = (newRec, targetContNoId, currentContNo) => {
+            let sl = "item";
+            let totalLine = newRec.getLineCount(sl);
+            let arrLineIndex = [];
+
+            for(let i = 0; i < totalLine; i++) {
+                let itemtype = newRec.getSublistValue(sl, "itemtype", i);
+                let lineContNo = newRec.getSublistValue(sl, "custcol_scv_cont_no", i);
+                if(itemtype === ITEM_SERVICE_TYPE && lineContNo != targetContNoId) {
+                    arrLineIndex.push(i);
+                }
+            }
+
+            return {
+                needUpdateBody: targetContNoId != currentContNo,
+                arrLineIndex
+            };
+        }
+
         const afterSubmit_CreateContainerNo = (newRec) => {
             const arrContext = [runtime.ContextType.REST_WEBSERVICES];
             if(!arrContext.includes(runtime.executionContext)) return;
@@ -225,19 +246,40 @@ define([
 
             let cont_no = newRec.getValue("custbody_scv_cont_no");
             let cont_no_name = constContNo.getNameContNo(cont_no);
+            let targetContNoId = cont_no;
 
             if(cont_no_name !== container_no) {
                 let existingCont = constContNo.getDataByName(container_no);
-                let contNoId = existingCont?.id || constContNo.createRecord({ name: container_no });
+                targetContNoId = existingCont?.id || constContNo.createRecord({ name: container_no });
+            }
 
-                if(!!contNoId && contNoId != cont_no) {
-                    record.submitFields({
-                        type: newRec.type,
-                        id: newRec.id,
-                        values: { custbody_scv_cont_no: contNoId },
-                        options: { enableSourcing: false, ignoreMandatoryFields: true }
+            if(!targetContNoId) return;
+
+            let { needUpdateBody, arrLineIndex } = getContainerUpdatePlan(newRec, targetContNoId, cont_no);
+
+            if(arrLineIndex.length > 0) {
+                let sl = "item";
+                let poRec = record.load({ type: newRec.type, id: newRec.id, isDynamic: false });
+                if(needUpdateBody) {
+                    poRec.setValue({ fieldId: "custbody_scv_cont_no", value: targetContNoId });
+                }
+
+                for(let lineIdx of arrLineIndex) {
+                    poRec.setSublistValue({
+                        sublistId: sl,
+                        fieldId: "custcol_scv_cont_no",
+                        value: targetContNoId,
+                        line: lineIdx
                     });
                 }
+                poRec.save({ enableSourcing: false, ignoreMandatoryFields: true });
+            } else if(needUpdateBody) {
+                record.submitFields({
+                    type: newRec.type,
+                    id: newRec.id,
+                    values: { custbody_scv_cont_no: targetContNoId },
+                    options: { enableSourcing: false, ignoreMandatoryFields: true }
+                });
             }
         }
 

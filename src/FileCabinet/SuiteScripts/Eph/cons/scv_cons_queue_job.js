@@ -36,32 +36,128 @@ function(record, task, query, search, url, runtime,
 		return createQueueJob(RECORDS.JOB_SCRIPT.TYPE, RECORDS.JOB_SCRIPT.ID, RECORDS.JOB_SCRIPT.DEPLOYID, RECORDS.JOB_SCRIPT.PARAMSID, _jobParamsInput);
 	}
 
-    const createQueueJob = (_jobTaskTypeId, _jobScriptId, _jobDeployId, _jobParamFieldId, _jobParamsInput) =>{
-        let queueRec = record.create({type: "customrecord_scv_queue_job", isDynamic: true});
-        lbf.setValueData(queueRec, [
-			"custrecord_scv_queue_job_tasktype",
-            "custrecord_scv_queue_job_scriptid", "custrecord_scv_queue_job_deployid", "custrecord_scv_queue_job_fieldparaminput",
-            "custrecord_scv_queue_job_status", "custrecord_scv_queue_job_datainput"
-        ], [
-            _jobTaskTypeId,
-			_jobScriptId, _jobDeployId, _jobParamFieldId,
-            constQueueJobStatus.RECORDS.PENDING.ID, _jobParamsInput
-        ])
-        let queueRecId = queueRec.save({enableSourcing: false, ignoreMandatoryFields: true});
+    const createQueueJob = (_jobTaskTypeId, _jobScriptId, _jobDeployId, _jobParamFieldId, _jobParamsInput, _countErr = 0) =>{
+		let createdTimestamp = Date.now().toString();
+		let externalId = _jobDeployId + "_" + createdTimestamp;
+		let queueRecId = "";
+
+		try{
+			if(_countErr > 5){
+				log.error("createQueueJob: countErr > 5", "Vượt quá số lần retry.");
+				return queueRecId;
+			}
+
+			let queueRec = record.create({type: "customrecord_scv_queue_job", isDynamic: true});
+			lbf.setValueData(queueRec, [
+				"custrecord_scv_queue_job_tasktype", "externalid", 
+				"custrecord_scv_queue_job_scriptid", "custrecord_scv_queue_job_deployid", "custrecord_scv_queue_job_fieldparaminput",
+				"custrecord_scv_queue_job_status", "custrecord_scv_queue_job_datainput",
+				"custrecord_scv_queue_job_crt_ms",
+			], [
+				_jobTaskTypeId, externalId, 
+				_jobScriptId, _jobDeployId, _jobParamFieldId,
+				constQueueJobStatus.RECORDS.PENDING.ID, _jobParamsInput,
+				createdTimestamp,
+			])
+			queueRecId = queueRec.save({enableSourcing: false, ignoreMandatoryFields: true});
+
+			updateQueueNextPrev(_jobScriptId, _jobDeployId, queueRecId, createdTimestamp);
+		}
+		catch(err){
+			queueRecId = createQueueJob(_jobTaskTypeId, _jobScriptId, _jobDeployId, _jobParamFieldId, _jobParamsInput, _countErr + 1);
+		}
 
         return queueRecId;
     }
+
+	const updateQueueNextPrev = (_scriptId, _deployId, _curQueueId, _createdTimestamp) =>{
+		let objValues = getNextPrevOfQueue(_scriptId, _deployId, _curQueueId, _createdTimestamp);
+		
+		record.submitFields({
+			type: 'customrecord_scv_queue_job', id: _curQueueId, 
+			values: objValues,
+			options: {
+				enableSourcing: false, ignoreMandatoryFields : true
+			}
+		});
+
+		//#region Kiểm tra "Queue Prev" đã được cập nhật Next Queue chưa.
+		if(!!objValues.custrecord_scv_queue_job_prev){
+			let prevJobId = objValues.custrecord_scv_queue_job_prev;
+
+			let nextOfPrevJob = search.lookupFields({
+				type: "customrecord_scv_queue_job", id: prevJobId,
+				columns: "custrecord_scv_queue_job_next"
+			}).custrecord_scv_queue_job_next;
+
+			if(!nextOfPrevJob){
+				record.submitFields({
+					type: 'customrecord_scv_queue_job', id: prevJobId, 
+					values: {
+						custrecord_scv_queue_job_next: _curQueueId
+					},
+					options: {
+						enableSourcing: false, ignoreMandatoryFields : true
+					}
+				});
+			}
+		}
+		//#endregion
+	}
+
+	const getNextPrevOfQueue = (_scriptId, _deployId, _curQueueId, _curCreatedTimestamp) =>{
+		/**
+		 * HuyPQ 20260514: Phần query do làm sau, data cũ vẫn đang null các trường Next, Prev nên chưa thể thêm điều kiện giới hạn lại data
+		 */
+		let arrQueueNextPrev = query.runSuiteQL({query: `
+			SELECT queue_other, id
+			FROM (
+				SELECT TOP 1 'PREV' AS queue_other, id
+				FROM
+					customrecord_scv_queue_job
+				WHERE
+					isinactive = 'F'
+					AND custrecord_scv_queue_job_scriptid = '${_scriptId}'
+					AND custrecord_scv_queue_job_deployid = '${_deployId}'
+					AND custrecord_scv_queue_job_crt_ms < ${_curCreatedTimestamp}
+					AND id <> ${_curQueueId}
+					AND custrecord_scv_queue_job_next IS NULL
+				ORDER BY custrecord_scv_queue_job_crt_ms DESC
+			)
+			UNION ALL
+			SELECT queue_other, id
+			FROM (
+				SELECT TOP 1 'NEXT' AS queue_other, id
+				FROM
+					customrecord_scv_queue_job
+				WHERE
+					isinactive = 'F'
+					AND custrecord_scv_queue_job_scriptid = '${_scriptId}'
+					AND custrecord_scv_queue_job_deployid = '${_deployId}'
+					AND id <> ${_curQueueId}
+					AND custrecord_scv_queue_job_crt_ms > ${_curCreatedTimestamp}
+				ORDER BY custrecord_scv_queue_job_crt_ms ASC
+			)`}).asMappedResults();
+
+		let objResult = {
+			custrecord_scv_queue_job_next: arrQueueNextPrev.find(e => e.queue_other == "NEXT")?.id,
+			custrecord_scv_queue_job_prev: arrQueueNextPrev.find(e => e.queue_other == "PREV")?.id,
+		};
+
+		return objResult;
+	}
 
 	const processQueueJobScript = () =>{
 		return processQueueJob(RECORDS.JOB_SCRIPT.ID, RECORDS.JOB_SCRIPT.DEPLOYID);
 	}
 
     const processQueueJob = (_scriptId, _deployId) => {
-		let isExistsProcessing = isExistsProcessingCloseBalance(_deployId);
+		let isExistsProcessing = isExistsProcessingCloseBalance(_scriptId, _deployId);
 		if(isExistsProcessing) return "";
 
 		let arrQueueNext = query.runSuiteQL({query: `select id, custrecord_scv_queue_job_scriptid, custrecord_scv_queue_job_deployid, 
-				custrecord_scv_queue_job_fieldparaminput, custrecord_scv_queue_job_datainput, custrecord_scv_queue_job_tasktype
+				custrecord_scv_queue_job_fieldparaminput, custrecord_scv_queue_job_datainput, custrecord_scv_queue_job_tasktype,
+				custrecord_scv_queue_job_prev, custrecord_scv_queue_job_next
 			from customrecord_scv_queue_job
 			where isinactive = 'F' 
 				and custrecord_scv_queue_job_status = ${constQueueJobStatus.RECORDS.PENDING.ID}
@@ -72,30 +168,52 @@ function(record, task, query, search, url, runtime,
 		if(arrQueueNext.length == 0) return "";
 
 		let objQueueNext = arrQueueNext[0];
+
+		if(!!objQueueNext.custrecord_scv_queue_job_prev){
+			let statusOfPrevJob = search.lookupFields({
+				type: "customrecord_scv_queue_job", id: objQueueNext.custrecord_scv_queue_job_prev,
+				columns: "custrecord_scv_queue_job_status"
+			}).custrecord_scv_queue_job_status[0]?.value;
+			if(statusOfPrevJob == constQueueJobStatus.RECORDS.PROCESSING.ID){
+				return "";
+			}
+		}
+
 		let queueNextId = objQueueNext.id;
 
 		let mrObjParams = {};
 		mrObjParams[objQueueNext.custrecord_scv_queue_job_fieldparaminput] = objQueueNext.custrecord_scv_queue_job_datainput;
 
-		var mrTask = task.create({
-			taskType: objQueueNext.custrecord_scv_queue_job_tasktype,
-			scriptId: objQueueNext.custrecord_scv_queue_job_scriptid,
-			deploymentId: objQueueNext.custrecord_scv_queue_job_deployid,
-			params: mrObjParams
-		});
+		try{
+			let mrTask = task.create({
+				taskType: objQueueNext.custrecord_scv_queue_job_tasktype,
+				scriptId: objQueueNext.custrecord_scv_queue_job_scriptid,
+				deploymentId: objQueueNext.custrecord_scv_queue_job_deployid,
+				params: mrObjParams
+			});
 
-		mrTask.submit();
+			mrTask.submit();
 
-		record.submitFields({
-			type: 'customrecord_scv_queue_job',
-			id: queueNextId, 
-			values: {
-				custrecord_scv_queue_job_status: constQueueJobStatus.RECORDS.PROCESSING.ID
-			},
-			options: {
-				enableSourcing: false, ignoreMandatoryFields : true
-			}
-		});
+			record.submitFields({
+				type: 'customrecord_scv_queue_job',
+				id: queueNextId, 
+				values: {
+					custrecord_scv_queue_job_status: constQueueJobStatus.RECORDS.PROCESSING.ID
+				},
+				options: {
+					enableSourcing: false, ignoreMandatoryFields : true
+				}
+			});
+		}
+		catch(err){
+			queueNextId = "";
+			/**
+			 * 1 số case sẽ process cùng lúc (suitelet/restlet/scheudle), đôi khi sẽ lỗi
+			 * FAILED_TO_SUBMIT_JOB_REQUEST_1 - Failed to submit job request: INQUEUE
+			 * nhưng đang theo cơ chế linked list, các job vẫn sẽ đảm bảo execute đúng thứ tự.
+			 */
+		}
+		
 
 		return queueNextId;
 	}
@@ -164,7 +282,7 @@ function(record, task, query, search, url, runtime,
         return queueId;
 	}
 
-    const completeQueueJob = (_scriptId, _deployId, _note) =>{
+    const completeQueueJob = (_scriptId, _deployId, _note, _isCancelPendingOld = true) =>{
         let queueId = getCurrentProcessingQueueJob(_scriptId, _deployId);
 		if(!queueId) return;
 
@@ -187,7 +305,9 @@ function(record, task, query, search, url, runtime,
 			}
 		});
 
-		cancelDataQueuePendingOld(queueId);
+		if(_isCancelPendingOld){
+			cancelDataQueuePendingOld(queueId);
+		}
 
         processQueueJob(_scriptId, _deployId);
 
@@ -252,7 +372,8 @@ function(record, task, query, search, url, runtime,
                 BUILTIN.DF(custrecord_scv_queue_job_status) custrecord_scv_queue_job_status_display, 
                 custrecord_scv_queue_job_datainput, 
                 custrecord_scv_queue_job_note,
-                BUILTIN.DF(owner) owner_display,
+				owner,
+                NVL(BUILTIN.DF(owner),owner) owner_display,
                 TO_CHAR(created,'dd/MM/YYYY HH24:MI') as created_date
             FROM customrecord_scv_queue_job
             WHERE isinactive = 'F' ${str_where}
@@ -335,6 +456,7 @@ function(record, task, query, search, url, runtime,
 		getPopupQueueJobStatus,
 		getPopupQueueJobStatusScript,
 		cancelQueueJob,
+		getCurrentProcessingQueueJob
     };
     
 });
