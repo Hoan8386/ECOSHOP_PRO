@@ -4,9 +4,14 @@
  * =======================================================================================
  *  Date                Author                  Description
  *  30 Nov 2026         Hoan Nguyen             Init: cảnh báo khi nhập Purchase Price from mrs.Quỳnh(https://app.clickup.com/t/3773072/14yhnhmjjnn)
+ *  11 Dec 2026         Phu Pham                Thêm chức năng set last purchase price trên màn hình ima purchase price from mr. Đại (https://app.clickup.com/t/3773072/86d3ztxwe)
  */
-define([],
-    function () {
+define([
+    '../cons/scv_cons_ima_purprice.js',
+],
+    function (
+        constImaPurPrice,
+    ) {
         const isEmpty = (value) => value === null || value === undefined || value === '';
 
         const hasExceededDecimals = (value) => {
@@ -44,7 +49,27 @@ define([],
             return true;
         };
 
+        const beforeSubmit_SetLastPurchasePrice = (scriptContext) => {
+            let newRec = scriptContext.newRecord;
+            
+            let pur_price_item = newRec.getValue("custrecord_scv_ima_pur_price_item");
+            let ima_last_pur_price = newRec.getValue("custrecord_scv_ima_last_pur_price");
+            if(!!pur_price_item && !ima_last_pur_price) {
+                const arrCurPrice = constImaPurPrice.getDataCurApplyPrice({
+                    location: newRec.getValue("custrecord_scv_ima_pur_price_loc"),
+                    vendor: newRec.getValue("custrecord_scv_pur_price_vendor"),
+                    currency: newRec.getValue("custrecord_scv_ima_pur_currency"),
+                    item: pur_price_item,
+                    unit: newRec.getValue("custrecord_scv_pur_price_unit"),
+                });
+                
+                newRec.setValue("custrecord_scv_ima_last_pur_price", arrCurPrice?.[0]?.id || null);
+            }
+        }
+
         return {
+            beforeSubmit_SetLastPurchasePrice,
+
             hasExceededDecimals,
             beforeSubmit_ValidatePurPriceDecimal,
             validateField_PurPriceDecimal,

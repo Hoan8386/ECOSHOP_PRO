@@ -185,59 +185,59 @@ define([
         // TODO: sync record
 
         const autoSyncUnitsTypeToIL = (curRec) => {
-            // let objIlIntMap = constIlIntMap.getDataIlIntMapByRecType(curRec.type);
-            // if(!objIlIntMap?.id) return;
+            let objIlIntMap = constIlIntMap.getDataIlIntMapByRecType(curRec.type);
+            if(!objIlIntMap?.id) return;
 
-            // let objUnitsType = getDataILExternalMapByRecId(curRec.id);
+            let objUnitsType = getDataILExternalMapByRecId(curRec.id);
 
-            // let objRecData = {
-            //     issync: !!objUnitsType?.custrecord_scv_ilextmap_id ? "T" : "F",
-            //     id: curRec.id,
-            //     custrecord_scv_ilextmap_id: objUnitsType?.custrecord_scv_ilextmap_id,
-            //     name: curRec.getValue("name"),
-            //     isinactive: curRec.getValue("isinactive"),
-            //     externalid: curRec.getValue("externalid")
-            // }
+            let objRecData = {
+                issync: !!objUnitsType?.custrecord_scv_ilextmap_id ? "T" : "F",
+                id: curRec.id,
+                custrecord_scv_ilextmap_id: objUnitsType?.custrecord_scv_ilextmap_id,
+                name: curRec.getValue("name"),
+                isinactive: curRec.getValue("isinactive"),
+                externalid: curRec.getValue("externalid")
+            }
 
-            // if(!!objRecData?.id) {
-            //     let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
-            // }
+            if(!!objRecData?.id) {
+                let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
+            }
         }
 
         const autoSyncUnitsTypeUOMToIL = (curRec, tgType, oldRecord) => {
-            // let objIlIntMap = constIlIntMap.getDataIlIntMapByRecType("unitstypeuom");
-            // if(!objIlIntMap?.id) return;
+            let objIlIntMap = constIlIntMap.getDataIlIntMapByRecType("unitstypeuom");
+            if(!objIlIntMap?.id) return;
 
-            // let arrGlobalSource = constIlGlobalSrcExt.getDataILGlobalSrcExtByParent(curRec.id, "custrecord_scv_ilglobal_srcext_unittype");
-            // let arrUOMILMap = getDataUOMILExternalMapByRecId(curRec.id);
-            // let arrUOM = getDataSublistUOM(curRec);
+            let arrGlobalSource = constIlGlobalSrcExt.getDataILGlobalSrcExtByParent(curRec.id, "custrecord_scv_ilglobal_srcext_unittype");
+            let arrUOMILMap = getDataUOMILExternalMapByRecId(curRec.id);
+            let arrUOM = getDataSublistUOM(curRec);
             
-            // let arrOldUOM = [];
-            // if(tgType === "edit") {
-            //     arrOldUOM = getDataSublistUOM(oldRecord);
-            // }
+            let arrOldUOM = [];
+            if(tgType === "edit") {
+                arrOldUOM = getDataSublistUOM(oldRecord);
+            }
 
-            // const arrResult = hanleDataUOMSyncToIL(curRec, arrUOM, arrUOMILMap, arrOldUOM, arrGlobalSource);
-            // // log.error("total uom changed and created: ", {
-            // //     data: arrResult,
-            // //     total: arrResult.length,
-            // // });
-            // if(arrResult.length > 5) {
-            //     // TODO: run scheduled script
-            //     const data = { 
-            //         fromScript: "USER_EVENT",
-            //         arrResult: arrResult,
-            //         objIlIntMap: objIlIntMap
-            //     };
+            const arrResult = hanleDataUOMSyncToIL(curRec, arrUOM, arrUOMILMap, arrOldUOM, arrGlobalSource);
+            // log.error("total uom changed and created: ", {
+            //     data: arrResult,
+            //     total: arrResult.length,
+            // });
+            if(arrResult.length > 5) {
+                // TODO: run scheduled script
+                const data = { 
+                    fromScript: "USER_EVENT",
+                    arrResult: arrResult,
+                    objIlIntMap: objIlIntMap
+                };
 
-            //     let objSS = getScheduledScriptByUnitTypeId(curRec.id);
-            //     let queueJobId = constQueueJob.createQueueJob("SCHEDULED_SCRIPT", objSS.id, objSS.deploymentId, objSS.inputParam, JSON.stringify(data));
-            //     let processingQueueJobId = constQueueJob.processQueueJob(objSS.id, objSS.deploymentId);
-            // } else {
-            //     for(let objRecData of arrResult) {
-            //         let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
-            //     }
-            // }
+                let objSS = getScheduledScriptByUnitTypeId(curRec.id);
+                let queueJobId = constQueueJob.createQueueJob("SCHEDULED_SCRIPT", objSS.id, objSS.deploymentId, objSS.inputParam, JSON.stringify(data));
+                let processingQueueJobId = constQueueJob.processQueueJob(objSS.id, objSS.deploymentId);
+            } else {
+                for(let objRecData of arrResult) {
+                    let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
+                }
+            }
         }
 
         const hanleDataUOMSyncToIL = (curRec, arrUOM, arrUOMILMap, arrOldUOM, arrGlobalSource) => {

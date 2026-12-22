@@ -98,11 +98,23 @@ function(
 
     }
 
+    const shouldSkipIMAPurPrice = (curRec, sublistId) => {
+        const ITEM_SERVICE_TYPE = "Service";
+        let skipValidation = curRec.getValue("custbody_skip_ima_pur_price_vali");
+        if(skipValidation === true || skipValidation === "T") {
+            return true;
+        }
+
+        let itemtype = curRec.getCurrentSublistValue(sublistId, "itemtype");
+        return itemtype === ITEM_SERVICE_TYPE;
+    }
+
     const onChangeCalcRateByIMAPurPrice = (curRec, sublistId, fieldId, isPostSrc = true) => {
         let isValid = ((["units", "item"].includes(fieldId) && isPostSrc === true) || (["custcol_scv_is_foc", "taxrate1"].includes(fieldId) && isPostSrc === false));
         
         // TODO: điều chỉnh luồng set rate cho PO -> Rate bắt buộc phải lấy từ IMA Purchase Price.
         if(sublistId === "item" && isValid) {
+            if(shouldSkipIMAPurPrice(curRec, sublistId)) return;
             let itemId = curRec.getCurrentSublistValue(sublistId, "item");
             let item_display = curRec.getCurrentSublistValue(sublistId, "item_display");
             let unitId = curRec.getCurrentSublistValue(sublistId, "units");
@@ -143,6 +155,10 @@ function(
             isValid: true,
             message: "Success."
         };
+
+        if(shouldSkipIMAPurPrice(curRec, sublistId)) {
+            return objRes;
+        }
 
         let rate = curRec.getCurrentSublistValue(sublistId, "rate") * 1;
         let ima_pur_price = curRec.getCurrentSublistValue(sublistId, "custcol_scv_ima_pur_price");

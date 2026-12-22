@@ -61,7 +61,7 @@ define([
             try {
                 let arrUOM = commonUnitsType.getDataSublistUOM(unitsTypeRec);
                 syncUomGlobalSourceExternal(unitsTypeRec, arrNewUOM, arrUOM);
-                // commonUnitsType.autoSyncUnitsTypeToIL(unitsTypeRec);
+                commonUnitsType.autoSyncUnitsTypeToIL(unitsTypeRec);
 
                 // sync unit type uom
                 objIlIntMap = constIlIntMap.getDataIlIntMapByRecType("unitstypeuom");
@@ -87,7 +87,7 @@ define([
                     }
 
                     if(currentRemain > LIMIT_REMAIN_USAGE) {
-                        // syncDataUOMToIL(objIlIntMap, objRecData);
+                        syncDataUOMToIL(objIlIntMap, objRecData);
                         currentRemain = getRemainingUsage();
                     } else {
                         arrResUOM.push(objRecData);
@@ -169,7 +169,7 @@ define([
                     let objRecData = arrResult[i];
 
                     if(currentRemain > LIMIT_REMAIN_USAGE) {
-                        // syncDataUOMToIL(objIlIntMap, objRecData);
+                        syncDataUOMToIL(objIlIntMap, objRecData);
                         currentRemain = getRemainingUsage();
                     } else {
                         arrResUOM.push(objRecData);

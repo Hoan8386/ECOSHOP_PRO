@@ -26,11 +26,11 @@ define([
                 externalId: params.recid
             };
 
-            // let auditId = commonItgEco.closeValidationTransaction(data);
+            let auditId = commonItgEco.closeValidationTransaction(data);
 
             redirect.toRecord({
                 type: params.rectype, id: params.recid,
-                // parameters: { auditId: auditId }
+                parameters: { auditId: auditId }
             });
         }
 

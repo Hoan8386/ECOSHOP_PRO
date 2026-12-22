@@ -4,6 +4,7 @@
  * =======================================================================================
  *  Date                Author                  Description
  *  30 Nov 2026         Hoan Nguyen             Init: cảnh báo khi nhập Purchase Price from mrs.Quỳnh(https://app.clickup.com/t/3773072/14yhnhmjjnn)
+ *  11 Dec 2026         Phu Pham                Thêm chức năng set last purchase price trên màn hình ima purchase price from mr. Đại (https://app.clickup.com/t/3773072/86d3ztxwe)
  */
 /**
  * @NApiVersion 2.1
@@ -29,6 +30,7 @@ define([
 
             if (['create', 'edit'].includes(triggerType)) {
                 commonImaPurPrice.beforeSubmit_ValidatePurPriceDecimal(scriptContext);
+                commonImaPurPrice.beforeSubmit_SetLastPurchasePrice(scriptContext);
             }
         }
 

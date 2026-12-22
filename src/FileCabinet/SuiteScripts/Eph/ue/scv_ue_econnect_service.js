@@ -61,15 +61,15 @@ define([
          * @since 2015.2
          */
         const afterSubmit = (scriptContext) => {
-            // let triggerType = scriptContext.type;
-            // let newRecord = scriptContext.newRecord;
-            // let recType = newRecord.type;
-            // if(recType === 'unitstype') return; // TODO: using file scv_ue_unitstype
+            let triggerType = scriptContext.type;
+            let newRecord = scriptContext.newRecord;
+            let recType = newRecord.type;
+            if(recType === 'unitstype') return; // TODO: using file scv_ue_unitstype
 
-            // if(!!hasSyncedDataTOFromITF(triggerType, recType)) {
-            //     afterSubmitItemShipSyncDataTO(newRecord);
-            // }
-            // afterSubmit_SyncDataToILSystem(triggerType, newRecord, recType);
+            if(!!hasSyncedDataTOFromITF(triggerType, recType)) {
+                afterSubmitItemShipSyncDataTO(newRecord);
+            }
+            afterSubmit_SyncDataToILSystem(triggerType, newRecord, recType);
         }
 
         const afterSubmit_SyncDataToILSystem = (triggerType, newRecord, recType) => {

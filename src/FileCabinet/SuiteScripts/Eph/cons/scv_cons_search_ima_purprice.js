@@ -42,7 +42,8 @@ function(
 	const getObjResultFromSearch = (_objSearch, _myColumns) =>{
 		let objRes = constSearch.getObjResultFromSearchByKey(_objSearch, _myColumns,[
 			"record", "requestor", "item", "displayname", "vendor", "location", 
-			"eff_date", "unit", "currency", "purchase_price", "related_ima"
+			"eff_date", "unit", "currency", "purchase_price", "related_ima",
+			"approval_status", "last_purchase_price"
 		]);
 		
 		objRes.internalid = _objSearch.id;

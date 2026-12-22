@@ -128,25 +128,23 @@ define([
             form.removeButton({ id: 'closeremaining' });
 
             let isVerifyClose = newRec.getValue("custbody_scv_verify_close");
-
-            if(isVerifyClose === true || (['intercompanytransferorder', 'transferorder'].includes(newRec.type))) {
+            if(isVerifyClose === true) {
                 addButtonCloseRemaining(form, newRec);
-            } 
-            // else {
-            //     addButtonVerifyClose(form, newRec);
-            // }
+            } else {
+                addButtonVerifyClose(form, newRec);
+            }
 
-            // let params = request?.parameters || {};
-            // if(!!params.auditId) {
-            //     let isSuccess = getDataEcoAuditIsSuccess(params.auditId);
-            //     let messageType = isSuccess === "T" ? message.Type.INFORMATION : message.Type.ERROR;
-            //     let recordName = newRec.getText("ntype");
+            let params = request?.parameters || {};
+            if(!!params.auditId) {
+                let isSuccess = getDataEcoAuditIsSuccess(params.auditId);
+                let messageType = isSuccess === "T" ? message.Type.INFORMATION : message.Type.ERROR;
+                let recordName = newRec.getText("ntype");
                 
-            //     // let tranid = newRec.getValue('tranid');
-            //     // let msgInfo = recordName + " Close Validation: " + createTagLink("customrecord_scv_itg_econnect_audit", params.auditId, tranid);
-            //     let msgInfo = recordName + " Close Validation: " + newRec.getValue("custbody_scv_closed_verify_mess");
-            //     form.addPageInitMessage({type: messageType, message: msgInfo, duration: -1});
-            // }
+                // let tranid = newRec.getValue('tranid');
+                // let msgInfo = recordName + " Close Validation: " + createTagLink("customrecord_scv_itg_econnect_audit", params.auditId, tranid);
+                let msgInfo = recordName + " Close Validation: " + newRec.getValue("custbody_scv_closed_verify_mess");
+                form.addPageInitMessage({type: messageType, message: msgInfo, duration: -1});
+            }
         }
 
         const getDataEcoAuditIsSuccess = (auditId) => {
@@ -161,6 +159,11 @@ define([
         }
 
         const addButtonVerifyClose = (form, newRec) => {
+            if(newRec.type === 'purchaseorder') {
+                let cloCanAppStatus = newRec.getValue('custbody_scv_clo_can_app_status');
+                if(cloCanAppStatus != constApprStatus.Records.Approved.ID) return;
+            }
+
             let urlScript = url.resolveScript({
                 scriptId: 'customscript_scv_sl_econnect_verifyclose',
                 deploymentId: 'customdeploy_scv_sl_econnect_verifyclose',

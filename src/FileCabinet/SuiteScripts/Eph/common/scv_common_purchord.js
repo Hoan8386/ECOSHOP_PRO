@@ -57,6 +57,9 @@ define([
             let curRec = scriptContext.newRecord;
             let oldRec = scriptContext.oldRecord;
 
+            let skipValidation = curRec.getValue("custbody_skip_ima_pur_price_vali");
+            if(skipValidation === true || skipValidation === "T") return;
+
             let objSearch = getDataObjSearchImaPurPrice({curRec});
 
             let arrOldLineItem = [];
@@ -74,6 +77,9 @@ define([
             for(let i = 0; i < totalLine; i++) {
                 let is_foc = curRec.getSublistValue(sl, "custcol_scv_is_foc", i);
                 if(is_foc === true || is_foc === "T") continue;
+
+                let itemtype = curRec.getSublistValue(sl, "itemtype", i);
+                if(itemtype === ITEM_SERVICE_TYPE) continue;
 
                 let item = curRec.getSublistValue(sl, "item", i);
                 let units = curRec.getSublistValue(sl, "units", i);
@@ -109,9 +115,12 @@ define([
             // log.error("new update 261002");
 
             if(arrItemMissing.length > 0) {
-                let arrItem = getDataItemByIds(arrItemMissing);
-                let notify = getNotifyIMAPurPriceNotFound(groupDataByFieldId(arrItem, "itemid"));
-                throw notify;
+                let arrItem = getDataItemByIds(arrItemMissing)
+                    .filter(e => !["Service", "serviceitem", "servicepurchaseitem"].includes(e.itemtype));
+                if(arrItem.length > 0) {
+                    let notify = getNotifyIMAPurPriceNotFound(groupDataByFieldId(arrItem, "itemid"));
+                    throw notify;
+                }
             }
         }
 
@@ -130,7 +139,7 @@ define([
             if(arrItemId.length === 0) return [];
 
             let resultSQL = query.runSuiteQL({
-                query: `SELECT id, upccode, itemid
+                query: `SELECT id, upccode, itemid, itemtype
                     FROM item
                     WHERE id IN (${arrItemId.join(", ")})`
             }).asMappedResults();
@@ -238,19 +247,22 @@ define([
         }
 
         const afterSubmit_CreateContainerNo = (newRec) => {
-            const arrContext = [runtime.ContextType.REST_WEBSERVICES];
-            if(!arrContext.includes(runtime.executionContext)) return;
+            // TODO: 20261218 bỏ phần này
+            // const arrContext = [runtime.ContextType.REST_WEBSERVICES];
+            // if(!arrContext.includes(runtime.executionContext)) return;
 
             let container_no = newRec.getValue("custbody_scv_container_no");
-            if(!container_no) return;
+            let ref_no = newRec.getValue("custbody_scv_ref_no");
+            if(!container_no || !ref_no) return;
 
+            let container_name = container_no + "-" + ref_no;
             let cont_no = newRec.getValue("custbody_scv_cont_no");
             let cont_no_name = constContNo.getNameContNo(cont_no);
             let targetContNoId = cont_no;
 
-            if(cont_no_name !== container_no) {
-                let existingCont = constContNo.getDataByName(container_no);
-                targetContNoId = existingCont?.id || constContNo.createRecord({ name: container_no });
+            if(cont_no_name !== container_name) {
+                let existingCont = constContNo.getDataByName(container_name);
+                targetContNoId = existingCont?.id || constContNo.createRecord({ name: container_name });
             }
 
             if(!targetContNoId) return;

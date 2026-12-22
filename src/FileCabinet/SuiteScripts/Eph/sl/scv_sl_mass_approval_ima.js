@@ -231,7 +231,22 @@ define([
             }));
             arrUnApllied = arrUnApllied.map(e => ({...e, applied: "F"}));
 
-            return arrApplied.concat(arrUnApllied);
+            const arrMerge = arrApplied.concat(arrUnApllied);
+            const arrResult = [];
+            for(let objMerge of arrMerge) {
+                const objRes = {
+                    ...objMerge,
+                    purchase_price: objMerge.purchase_price * 1,
+                    last_purchase_price: objMerge.last_purchase_price * 1,
+                };
+
+                objRes.variance = objRes.purchase_price - objRes.last_purchase_price;
+                objRes.persentage_change = (objRes.variance / objRes.purchase_price * 100).toFixed(2) + "%";
+
+                arrResult.push(objRes);
+            }
+
+            return arrResult;
         }
 
         const handleDataSearchImaSalesPrice = (params) => {
@@ -249,7 +264,23 @@ define([
             }));
             arrUnApllied = arrUnApllied.map(e => ({...e, applied: "F"}));
 
-            return arrApplied.concat(arrUnApllied);
+            const arrMerge = arrApplied.concat(arrUnApllied);
+            const arrResult = [];
+            for(let objMerge of arrMerge) {
+                const objRes = {
+                    ...objMerge,
+                    price_before_tax: objMerge.price_before_tax * 1,
+                    price_after_tax: objMerge.price_after_tax * 1,
+                    last_sale_price: objMerge.last_sale_price * 1,
+                };
+
+                objRes.variance = objRes.price_before_tax - objRes.last_sale_price;
+                objRes.persentage_change = (objRes.variance / objRes.price_before_tax * 100).toFixed(2) + "%";
+
+                arrResult.push(objRes);
+            }
+
+            return arrResult;
         }
 
         const onCreateFormUI = (params, myCache) => {
@@ -374,6 +405,9 @@ define([
                 {dataField: 'sub_class2_display', caption: "Sub class 2", dataType: 'string', width: 140},
                 {dataField: 'item_cate_code_display', caption: "Item Category Code", dataType: 'string', width: 140},
                 {dataField: 'related_item', caption: "Related Item", dataType: 'string', width: 120},
+                {dataField: 'cogs_acc_display', caption: "COGS Account", dataType: 'string', width: 120},
+                {dataField: 'asset_acc_display', caption: "Asset Account", dataType: 'string', width: 120},
+                {dataField: 'income_acc_display', caption: "Income Account", dataType: 'string', width: 120},
             ];
         }
 
@@ -398,6 +432,9 @@ define([
                 {dataField: 'unit_display', caption: "Unit", dataType: 'string', width: 80},
                 {dataField: 'currency_display', caption: "Currency", dataType: 'string', width: 90},
                 {dataField: 'purchase_price', caption: "Price", dataType: 'number', format: maskFormatNumber, width: 120},
+                {dataField: 'last_purchase_price', caption: "Current Price", dataType: 'number', format: maskFormatNumber, width: 120},
+                {dataField: 'variance', caption: "Variance", dataType: 'number', format: maskFormatNumber, width: 120},
+                {dataField: 'persentage_change', caption: "Persentage Change(%)", dataType: 'string', format: maskFormatNumber, width: 120},			
             ];
         }
 
@@ -422,6 +459,9 @@ define([
                 {dataField: 'currency_display', caption: "Currency", dataType: 'string', width: 90},
                 {dataField: 'price_before_tax', caption: "Price Before Tax", dataType: 'number', format: maskFormatNumber, width: 120},
                 {dataField: 'price_after_tax', caption: "Price After Tax", dataType: 'number', format: maskFormatNumber, width: 120},
+                {dataField: 'last_sale_price', caption: "Current Price", dataType: 'number', format: maskFormatNumber, width: 120},
+                {dataField: 'variance', caption: "Variance", dataType: 'number', format: maskFormatNumber, width: 120},
+                {dataField: 'persentage_change', caption: "Persentage Change(%)", dataType: 'string', format: maskFormatNumber, width: 120},		
             ];
         }
 

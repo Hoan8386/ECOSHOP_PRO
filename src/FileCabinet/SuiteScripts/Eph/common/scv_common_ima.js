@@ -251,13 +251,13 @@ define([
                         objRecord.save.promise({
                             enableSourcing: false, ignoreMandatoryFields: true
                         }).then(function(internalid){
-                            // if(!objIlIntMap?.id) return;
-                            // let sqlQuery = objIlIntMap.custrecord_scv_il_intmap_sqlquery;
+                            if(!objIlIntMap?.id) return;
+                            let sqlQuery = objIlIntMap.custrecord_scv_il_intmap_sqlquery;
                             
-                            // let objRecData = commonItgEco.queryDataSourceByRecId(sqlQuery, internalid);
-                            // if(!!objRecData?.id) {
-                            //     let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
-                            // }
+                            let objRecData = commonItgEco.queryDataSourceByRecId(sqlQuery, internalid);
+                            if(!!objRecData?.id) {
+                                let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
+                            }
                         }).catch(function(errReason) {
                             log.error("ERROR-Save Item GISM From IMA: " + imaRec.id, errReason)
                         });
@@ -569,18 +569,18 @@ define([
                     return null;
                 }
             }).then(ilcId => {
-                // if(!!ilcId && !!objIlIntMap?.id) {
-                //     try {
-                //         let sqlQuery = objIlIntMap.custrecord_scv_il_intmap_sqlquery;
+                if(!!ilcId && !!objIlIntMap?.id) {
+                    try {
+                        let sqlQuery = objIlIntMap.custrecord_scv_il_intmap_sqlquery;
                     
-                //         let objRecData = commonItgEco.queryDataSourceByRecId(sqlQuery, ilcId);
-                //         if(!!objRecData?.id) {
-                //             let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
-                //         }
-                //     } catch(err) {
-                //         log.error("ERROR-Sync Data ILC to IL System: ", err);
-                //     }
-                // }
+                        let objRecData = commonItgEco.queryDataSourceByRecId(sqlQuery, ilcId);
+                        if(!!objRecData?.id) {
+                            let auditId = commonItgEco.syncDataToILByRecType({ objIlIntMap, objRecData });
+                        }
+                    } catch(err) {
+                        log.error("ERROR-Sync Data ILC to IL System: ", err);
+                    }
+                }
             });
         }
 

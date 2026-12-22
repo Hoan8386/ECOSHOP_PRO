@@ -123,7 +123,7 @@ define([
                     custrecord_scv_eco_audit_response: objResponseBody,
                 });
             } catch (err) {
-                log.error("ERR: Create Eco Audit: ", err);
+                log.error("ERR: Create Eco Audit: " + rectype + "_" + recid, err);
             }
 
             // save source externalid on ns
@@ -135,7 +135,7 @@ define([
                     externalId: objResponseBody.data.internalId
                 });
             }
-
+            
             return auditId;
         }
 
@@ -170,13 +170,13 @@ define([
             rectype, recid,
             fieldId, externalId
         }) => {
-            if(rectype === "itemlocationconfiguration") {
-                const ilcRec = record.load({ type: rectype, id: recid });
-                ilcRec.setValue(fieldId, externalId?.toString());
-				let ilcId = ilcRec.save({enableSourcing: false, ignoreMandatoryFields: true});
+            if(["salestaxitem", "itemlocationconfiguration"].includes(rectype)) {
+                const rec = record.load({ type: rectype, id: recid });
+                rec.setValue(fieldId, externalId?.toString());
+				let recId = rec.save({enableSourcing: false, ignoreMandatoryFields: true});
             } else {
                 let objValues = { [fieldId]: externalId?.toString() };
-
+                
                 const arrServiceItemType = ["servicesaleitem", "serviceresaleitem", "servicepurchaseitem"];
                 if(arrServiceItemType.includes(rectype)) {
                     rectype = "serviceitem";
@@ -308,10 +308,12 @@ define([
                 info: objRes.info,
                 arrResult: objRes.arrResult.map(e => ({
                     ...e, isinactive: e.isinactive === true ? "T" : "F"
-                }))
+                })),
+                count: 0
             };
         }
 
+        // ? Note: chỉ lấy được tối đa 100k record
         const queryDataSourceByRecType = (_params, _sqlQuery) => {
             if(!_sqlQuery) throw new Error(ThrowMessage.SQL_QUERY_REQUIRED);
 
@@ -322,6 +324,34 @@ define([
 
             let page = Number(_params.custpage_page || 1) - 1;
             return constQuery.fetchResultSearchPage(resultSearchFullPage, {page});
+        }
+
+        const queryDataSourceByRecType_V2 = (_params, _sqlQuery) => {
+            if(!_sqlQuery) throw new Error(ThrowMessage.SQL_QUERY_REQUIRED);
+
+            let resultSearchFullPage = query.runSuiteQLPaged({
+                query: _sqlQuery,
+                pageSize: PAGE_SIZE
+            });
+
+            const page = Number(_params.custpage_page || 1);
+            const count = resultSearchFullPage.count;
+            const ttlPage = Math.ceil(count / PAGE_SIZE);
+
+            let paginatedRowBegin = ((page - 1) * PAGE_SIZE) + 1;
+            let paginatedRowEnd = page * PAGE_SIZE;
+
+            const paginatedSQL = `SELECT * FROM (
+                SELECT ROWNUM AS ROWNUMBER, * FROM (${_sqlQuery})
+            )
+            WHERE ROWNUMBER BETWEEN ${paginatedRowBegin} AND ${paginatedRowEnd}`;
+
+            const arrResult = query.runSuiteQL({ 
+                query: paginatedSQL, 
+                params: [] 
+            }).asMappedResults();
+
+            return {arrResult: arrResult, info: {page: page, ttlPage: ttlPage, rangePageFetch: 1, count: count}};
         }
 
         const queryDataSourceByRecId = (_sqlQuery, _recid) => {
@@ -360,6 +390,8 @@ define([
                     "password": constCrypto.handlePasswordsSafely(objCfgEco.custrecord_scv_itg_eco_cfg_password, true, getkeySecretSalt())
                 })
             });
+
+            // log.error("createAccessToken", response);
             return getResponseBody(response);
         }
 
@@ -577,6 +609,7 @@ define([
             
             getDataSourceBySavedSearch,
             queryDataSourceByRecType,
+            queryDataSourceByRecType_V2,
             queryDataSourceByRecId,
 
             autoSyncCurRecordToIL,

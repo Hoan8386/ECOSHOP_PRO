@@ -57,7 +57,7 @@ define([
          * @since 2015.2
          */
         const afterSubmit = (scriptContext) => {
-            // afterSubmit_SyncDataToIL(scriptContext);
+            afterSubmit_SyncDataToIL(scriptContext);
         }
 
         const afterSubmit_SyncDataToIL = (scriptContext) => {

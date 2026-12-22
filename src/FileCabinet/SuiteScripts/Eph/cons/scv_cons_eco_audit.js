@@ -150,7 +150,7 @@ define([
 
         const truncatePayloadIfExceeded = (data) => {
             let dataStr = data ? (typeof data === "string" ? data : JSON.stringify(data)) : "";
-            if (dataStr && dataStr.length > MAX_CHARACTER_LIMIT) {
+            if (dataStr && dataStr.length >= MAX_CHARACTER_LIMIT) {
                 if (typeof data === "string") {
                     try { data = JSON.parse(data); } catch (e) {}
                 }

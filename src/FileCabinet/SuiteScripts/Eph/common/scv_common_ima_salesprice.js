@@ -1,18 +1,21 @@
 /**
  *  Date                Author                  Description
  *  18 Mar 2026         Phu Pham			    Init, create file
+ *  11 Dec 2026         Phu Pham                Thêm chức năng set last sales price trên màn hình ima sales price from mr. Đại (https://app.clickup.com/t/3773072/86d3ztxwe)
  */
 define([
     'N/search',
     '../lib/scv_lib_function.js',
     '../cons/scv_cons_format.js',
     '../cons/scv_cons_currency.js',
+    '../cons/scv_cons_ima_salesprice.js',
 ],
     function(
         search,
         lbf,
         constFormat,
         constCurrency,
+        constImaSalesPrice,
     ) {
 
         const beforeSubmit_CalcPriceBefTax = (curRec) => {
@@ -57,7 +60,21 @@ define([
             return constFormat.roundNumber(price_bf_tax, precision);
         }
 
+        const beforeSubmit_SetLastSalesPrice = (curRec) => {
+            let sa_price_item = curRec.getValue("custrecord_scv_ima_sa_price_item");
+            let last_sale_price = curRec.getValue("custrecord_scv_ima_last_sale_price");
+            if(!!sa_price_item && !last_sale_price) {
+                let arrCurrency = [curRec.getValue("custrecord_scv_ima_sa_currency")];
+                let arrPriceLevel = [curRec.getValue("custrecord_scv_price_list")];
+
+                const arrCurPrice = constImaSalesPrice.getDataCurApplyPrice(sa_price_item, arrCurrency, arrPriceLevel);
+                curRec.setValue("custrecord_scv_ima_last_sale_price", arrCurPrice?.[0]?.id || null);
+            }
+        }
+
         return {
+            beforeSubmit_SetLastSalesPrice,
+
             beforeSubmit_CalcPriceBefTax,
             calcPriceBeforeTaxSalesPrice,
         }

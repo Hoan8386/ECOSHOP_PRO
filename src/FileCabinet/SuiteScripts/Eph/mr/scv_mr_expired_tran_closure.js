@@ -86,14 +86,14 @@ define(['N/runtime', 'N/record',
                             closedReason: 'PO auto-closed due to Expired Date'
                         });
                     } 
-                    // else if(objRes.verify_close === false && !!objRes.source_ext_id){
-                    //     let data = {
-                    //         type: "purchaseorder",
-                    //         tranid: objRes.document_number,
-                    //         externalId: objRes.internalid
-                    //     };
-                    //     commonItgEco.closeValidationTransaction(data);
-                    // } 
+                    else if(objRes.verify_close === false && !!objRes.source_ext_id){
+                        let data = {
+                            type: "purchaseorder",
+                            tranid: objRes.document_number,
+                            externalId: objRes.internalid
+                        };
+                        commonItgEco.closeValidationTransaction(data);
+                    } 
                 }
                 else if(curScript.deploymentId == deploymentId.CLOSE_TO_ITO || curScript.deploymentId == deploymentId.CLOSE_TO_ITO_NOTSCH){
                     slCloseOrder.closeOrder({

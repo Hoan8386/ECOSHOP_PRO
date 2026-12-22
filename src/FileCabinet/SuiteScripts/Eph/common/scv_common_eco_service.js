@@ -190,6 +190,16 @@ define([
             };
         }
 
+        const getDataBocCateCodeItem = (objRecData, rectype) => {
+            const cateCodeRec = getCurrentRecord(rectype, objRecData.id);
+            return {
+                ...getDataItemHierarchy(objRecData),
+                "buyerGroup": {
+                    "externalId": cateCodeRec.getValue("custrecordeco_catcode_itm_buyer_group")
+                }
+            };
+        }
+
         const getDataItemHierarchyRoot = (objRecData) => {
             let objItemHierarchy = getDataNameItemHierarchy(objRecData.name);
             return {
@@ -722,10 +732,10 @@ define([
                 "sourceAdjustmentReason": {
                     "externalId": inaResonMapRec.getValue("custrecord_scv_soucre_inv_adj_reason_map")
                 },
-                "mappedAdjustmentReasonCode": inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_code_map"),
-                "mappedAdjustmentReasonDescription": inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_des_map"),
-                "mappedSystem": inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_map_system"),
-                "remark": inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_remark_map"),
+                "mappedAdjustmentReasonCode": decodeHtml(inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_code_map")),
+                "mappedAdjustmentReasonDescription": decodeHtml(inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_des_map")),
+                "mappedSystem": decodeHtml(inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_map_system")),
+                "remark": decodeHtml(inaResonMapRec.getValue("custrecord_scv_inv_adj_reason_remark_map")),
                 "isActive": !isinactive
             };
             return data;
@@ -810,6 +820,7 @@ define([
                 "qqNo": "",
                 "fax": "",
                 ...objAddress,
+                "referenceName": vendorRec.getValue("companyname"),
                 "businessName": vendorRec.getValue("custentity_scv_eng_name"),
                 "supplierCode": vendorRec.getValue("nameorig"),
                 "taxIdentificationNo": vendorRec.getValue("custentity_scv_tax_number"),
@@ -891,6 +902,7 @@ define([
                 "blockStatusNextApprover": "",
                 "isChildSubsidiaryMappingIncluded": true,
                 "isInactiveReactivate": false,
+                "recordCreationDate": formatDateToEcoSystem(vendorRec.getValue("datecreated")),
                 "isActive": !isinactive
             };
             return data;
@@ -1161,15 +1173,17 @@ define([
                 let quantity = toRec.getSublistValue(sl, "quantity", i) * 1;
                 let isclosed = toRec.getSublistValue(sl, "isclosed", i);
 
+                let obj_find_item = arrItem.find(e => e.id == item_id);
                 let objShipping = arrTransLine.find(e => e.item == item_id && e.custcol_scv_origin_line_num == originalLineNum && e.transactionlinetype === TransactionLineType.SHIPPING) || {};
                 let objReceiving = arrTransLine.find(e => e.item == item_id && e.custcol_scv_origin_line_num == originalLineNum && e.transactionlinetype === TransactionLineType.RECEIVING) || {};
+
                 let objSublist = {
                     "lineNumber": toRec.getSublistValue(sl, "line", i) * 1,
                     "itemReceiptLineNumber": (objReceiving.line * 1) || 0,
                     "itemFulFillmentLineNumber": (objShipping.line * 1) || 0,
                     "originalDocumentLineNumber": originalLineNum,
                     "itemBarcode": "",
-                    "legacyItemCode": "",
+                    "legacyItemCode": obj_find_item?.custitem_boc_bc_itemno || "",
                     "itemCode": toRec.getSublistValue(sl, "item_display", i),
                     "itemDescription": toRec.getSublistValue(sl, "description", i),
                     "orderedUom": toRec.getSublistValue(sl, "units_display", i),
@@ -1212,7 +1226,6 @@ define([
                     }
                 };
 
-                let obj_find_item = arrItem.find(e => e.id == item_id);
                 if(!!obj_find_item) {
                     let weight = obj_find_item.weight * 1;
                     let item_measure = obj_find_item.custitem_boc_item_measure * 1;
@@ -1336,6 +1349,7 @@ define([
                     "externalId": getTransferOrderType(objFromLocation, icto),
                 },
                 "crossDockNo": toRec.getText("custbody_boc_cd_code"),
+                "receivingStatus": toRec.getValue("custbody_scv_receiving_status") || "",
                 "details": arrSublist
             };
 
@@ -1418,11 +1432,12 @@ define([
                 // total
                 totalQty += quantity;
 
+                let obj_find_item = arrItem.find(e => e.id == item_id);
                 let objSublist = {
                     "lineNumber": poRec.getSublistValue(sl, "line", i) * 1,
                     "itemBarcode": "",
                     "itemCode": poRec.getSublistValue(sl, "item_display", i),
-                    "legacyItemCode": "",
+                    "legacyItemCode": obj_find_item?.custitem_boc_bc_itemno || "",
                     "itemDescription": poRec.getSublistValue(sl, "description", i),
                     "supplierItemCode": poRec.getSublistValue(sl, "custcol_scv_po_sup_barcode", i),
                     "orderedUom": poRec.getSublistValue(sl, "units_display", i),
@@ -1449,7 +1464,7 @@ define([
                     "amountIncludingTax": grossamt,
                     "amountIncludingTaxInLcy": (grossamt * exchangerate),
                     "systemCreatedBy": objCreatedBy.entityid || "",
-                    "originalDocumentLineNumber": poRec.getSublistValue(sl, "custcol_scv_origin_line_num", i) || "",
+                    "originalDocumentLineNumber": poRec.getSublistValue(sl, "custcol_scv_il_ori_line_id", i) || "",
                     "baseUom": "",
                     "orderedWeightInKg": 0,
                     "orderedVolumeInM3": 0,
@@ -1466,7 +1481,6 @@ define([
                     }
                 };
 
-                let obj_find_item = arrItem.find(e => e.id == item_id);
                 if(!!obj_find_item) {
                     let weight = obj_find_item.weight * 1;
                     let item_measure = obj_find_item.custitem_boc_item_measure * 1;
@@ -1585,7 +1599,8 @@ define([
                 "totalOrderedM3": totalOrderedM3,
                 "remarks": poRec.getValue("custbody_scv_purchase_note"),
                 "memo": poRec.getValue("memo"),
-                "referenceNo1": poRec.getValue("custbody_scv_container_no"),
+                "containerNumber": poRec.getValue("custbody_scv_container_no"),
+                "referenceNo1": "",
                 "referenceNo2": "",
                 "reasonForCancellationOrClosure": poRec.getValue("custbody_scv_reason_close"),
                 "isExcludedForServiceLevelAgreementReport": false,
@@ -1604,6 +1619,15 @@ define([
                 },
                 "isVanSales": poRec.getValue("custbody_boc_is_van_sale"),
                 "referenceDocumentNumber": poRec.getValue("custbody_boc_ref_doc_number"),
+
+                "containerReference": poRec.getValue("custbody_scv_ref_no") || "",
+                "shippingLeadTime": poRec.getValue("custbody_scv_ship_lead_time") * 1,
+                "estimatedTimeOfDeparture": formatDateToEcoSystem(poRec.getValue("custbody_scv_est_time_of_departure")),
+                "estimatedTimeOfArrival": formatDateToEcoSystem(poRec.getValue("custbody_scv_est_time_of_arrival")),
+                "actualTimeOfDeparture": formatDateToEcoSystem(poRec.getValue("custbody_scv_actual_time_of_departure")),
+                "actualTimeOfArrival": formatDateToEcoSystem(poRec.getValue("custbody_scv_actual_time_of_arrival")),
+                "containerDeliveryDate": formatDateToEcoSystem(poRec.getValue("custbody_scv_container_deli_date")),
+
                 "details": arrSublist,
             };
             roundDecimalNumberInObj(data, [
@@ -1653,11 +1677,12 @@ define([
                 let amount = quantity * rate;
                 let isclosed = obj_find_tranrec?.isclosed || false;
                 
+                let obj_find_item = arrItem.find(e => e.id == item);
                 let objSublist = {
                     "lineNumber": itfRec.getSublistValue(sl, "line", i) * 1,
                     "originalDocumentLineNumber": originalLineNum,
                     "itemBarcode": "",
-                    "legacyItemCode": "",
+                    "legacyItemCode": obj_find_item?.custitem_boc_bc_itemno || "",
                     "itemCode": itfRec.getSublistValue(sl, "itemname", i),
                     "itemDescription": itfRec.getSublistValue(sl, "description", i),
                     "orderedUom": itfRec.getSublistValue(sl, "unitsdisplay", i),
@@ -1700,7 +1725,6 @@ define([
                     }
                 };
 
-                let obj_find_item = arrItem.find(e => e.id == item);
                 if(!!obj_find_item) {
                     let weight = obj_find_item.weight * 1;
                     let item_measure = obj_find_item.custitem_boc_item_measure * 1;
@@ -1918,6 +1942,7 @@ define([
                     i.itemid, 
                     i.weight, 
                     i.custitem_boc_item_measure, 
+                    i.custitem_boc_bc_itemno,
                     i.custitem_boc_hscode, 
                     uom.unitname AS baseunit_name,
                     uom.internalid AS baseunit_id
@@ -2142,6 +2167,9 @@ define([
                 "outletReference": {
                     "externalId": ""
                 },
+                // "vnPayCustomer": {
+                //     "externalId": locRec.getValue("custrecord_scv_vnpay_customer")
+                // },
                 "usedSystem": {
                     "externalId": locRec.getValue("custrecord_boc_loc_system"),
                 },
@@ -2258,118 +2286,118 @@ define([
                     "externalId": parent?.toString() || null
                 },
                 "tradeType": {
-                    "externalId": itemRec.getValue("custitem_boc_trade_type")
+                    "externalId": itemRec.getValue("custitem_boc_trade_type") || null
                 },
                 "itemCode": itemRec.getValue("itemid"),
-                "bcItemCode": "",
+                "bcItemCode": itemRec.getValue("custitem_boc_bc_itemno") || "",
                 "displayName": itemRec.getValue("displayname"),
-                "vendorItemNameCode": itemRec.getValue("vendorname"),
-                "stockDescription": itemRec.getValue("stockdescription"),
-                "overseasPackagingDescription": itemRec.getValue("custitem_boc_oversea_pkgdesc"),
-                "purchaseDescription": itemRec.getValue("purchasedescription"),
-                "priceLabelDescription": itemRec.getValue("custitem_boc_pricelabel_desc"),
+                "vendorItemNameCode": itemRec.getValue("vendorname") || "",
+                "stockDescription": itemRec.getValue("stockdescription") || "",
+                "overseasPackagingDescription": itemRec.getValue("custitem_boc_oversea_pkgdesc") || "",
+                "purchaseDescription": itemRec.getValue("purchasedescription") || "",
+                "priceLabelDescription": itemRec.getValue("custitem_boc_pricelabel_desc") || "",
                 "originType": {
-                    "externalId": itemRec.getValue("custitem_boc_local_oversea")
+                    "externalId": itemRec.getValue("custitem_boc_local_oversea") || null
                 },
                 "productEntity": {
                     "externalId": null
                 },
                 "itemBrand": {
-                    "externalId": itemRec.getValue("custitem_boc_home_brand")
+                    "externalId": itemRec.getValue("custitem_boc_home_brand") || null
                 },
                 "primaryVendor": {
-                    "externalId": itemRec.getValue("custitem_boc_primary_vendor")
+                    "externalId": itemRec.getValue("custitem_boc_primary_vendor") || null
                 },
                 "isConsignment": false,
                 "isReorder": itemRec.getValue("custitem_boc_reorder"),
-                "reorderReason": itemRec.getValue("custitem_boc_reorder_reason"),
+                "reorderReason": itemRec.getValue("custitem_boc_reorder_reason") || "",
                 "rqStatus": {
-                    "externalId": itemRec.getValue("custitem_boc_rq_status")
+                    "externalId": itemRec.getValue("custitem_boc_rq_status") || null
                 },
-                "productSeasonalType": itemRec.getValue("custitem_boc_product_seasonal_type"),
+                "productSeasonalType": itemRec.getValue("custitem_boc_product_seasonal_type") || "",
                 "isReturnable": itemRec.getValue("custitem_eco_item_return_supplier"),
                 "isOpenPriceFlag": itemRec.getValue("custitem_boc_open_price"),
                 "primaryUnitsType": {
-                    "externalId": itemRec.getValue("unitstype"),
+                    "externalId": itemRec.getValue("unitstype") || null,
                 },
                 "primaryBaseUnit": {
-                    "externalId": itemRec.getValue("baseunit"),
+                    "externalId": itemRec.getValue("baseunit") || null,
                 },
                 "primaryStockUnit": {
-                    "externalId": itemRec.getValue("stockunit"),
+                    "externalId": itemRec.getValue("stockunit") || null,
                 },
                 "primaryPurchaseUnit": {
-                    "externalId": itemRec.getValue("purchaseunit"),
+                    "externalId": itemRec.getValue("purchaseunit") || null,
                 },
                 "primarySaleUnit": {
-                    "externalId": itemRec.getValue("saleunit"),
+                    "externalId": itemRec.getValue("saleunit") || null,
                 },
                 "primaryConsumptionUnit": {
-                    "externalId": itemRec.getValue("consumptionunit"),
+                    "externalId": itemRec.getValue("consumptionunit") || null,
                 },
                 // "einvoiceUnit": {
                 // 	"externalId": itemRec.getValue("custitem_scv_einvoice_unit"),
                 // },
                 "subEinvoiceUnit": {
-                    "externalId": itemRec.getValue("custitem_scv_einvoice_unit"),
+                    "externalId": itemRec.getValue("custitem_scv_einvoice_unit") || null,
                 },
-                "itemImageName": "",
+                "itemImageName": itemRec.getValue("custitem_boc_item_image_name") || "",
                 "itemHierarchy": {
-                    "externalId": item_hierarchy,
+                    "externalId": item_hierarchy || null,
                     // "externalId": itemRec.getValue("custitem_boc_subclass2_item"),
                 },
                 "displayMethod": {
-                    "externalId": itemRec.getValue("custitem_boc_display_method"),
+                    "externalId": itemRec.getValue("custitem_boc_display_method") || null,
                 },
-                "bcItemCategoryCode": "",
+                "bcItemCategoryCode": itemRec.getText("custitem_boc_bc_item_catcode") || "",
                 "itemBuyerGroup": {
-                    "externalId": itemRec.getValue("custitem_boc_item_buyer_grp"),
+                    "externalId": itemRec.getValue("custitem_boc_item_buyer_grp") || null,
                 },
-                "cartonHeightCm": itemRec.getValue("custitem_boc_ctn_height") * 1,
-                "cartonLengthInCm": itemRec.getValue("custitem_boc_ctn_length") * 1,
-                "cartonWidthInCm": itemRec.getValue("custitem_boc_ctn_width") * 1,
-                "cartonVolumeInM3": itemRec.getValue("custitem_boc_volume") * 1,
-                "eachesHeightInCm": itemRec.getValue("custitem_boc_ea_height") * 1,
-                "eachesLengthInCm": itemRec.getValue("custitem_boc_ea_length") * 1,
-                "eachesWidthInCm": itemRec.getValue("custitem_boc_ea_width") * 1,
-                "eachesVolumeInM3": itemRec.getValue("custitem_boc_item_measure") * 1,
-                "eachesWeightInGram": itemRec.getValue("weight") * 1,
-                "innerFraction": itemRec.getValue("custitem_scv_packing_uom_con_rate_iner") * 1,
-                "cartonFraction": itemRec.getValue("custitem_scv_packing_uom_con_rate") * 1,
+                "cartonHeightCm": (itemRec.getValue("custitem_boc_ctn_height") || 0) * 1,
+                "cartonLengthInCm": (itemRec.getValue("custitem_boc_ctn_length") || 0) * 1,
+                "cartonWidthInCm": (itemRec.getValue("custitem_boc_ctn_width") || 0) * 1,
+                "cartonVolumeInM3": (itemRec.getValue("custitem_boc_volume") || 0) * 1,
+                "eachesHeightInCm": (itemRec.getValue("custitem_boc_ea_height") || 0) * 1,
+                "eachesLengthInCm": (itemRec.getValue("custitem_boc_ea_length") || 0) * 1,
+                "eachesWidthInCm": (itemRec.getValue("custitem_boc_ea_width") || 0) * 1,
+                "eachesVolumeInM3": (itemRec.getValue("custitem_boc_item_measure") || 0) * 1,
+                "eachesWeightInGram": (itemRec.getValue("weight") || 0) * 1,
+                "innerFraction": (itemRec.getValue("custitem_scv_packing_uom_con_rate_iner") || 0) * 1,
+                "cartonFraction": (itemRec.getValue("custitem_scv_packing_uom_con_rate") || 0) * 1,
                 "department": {
-                    "externalId": itemRec.getValue("department"),
+                    "externalId": itemRec.getValue("department") || null,
                 },
                 "class": {
-                    "externalId": itemRec.getValue("class"),
+                    "externalId": itemRec.getValue("class") || null,
                 },
                 "location": {
-                    "externalId": itemRec.getValue("location"),
+                    "externalId": itemRec.getValue("location") || null,
                 },
                 "costingMethod": {
-                    "externalId": itemRec.getValue("costingmethod"),
+                    "externalId": itemRec.getValue("costingmethod") || null,
                 },
                 "isMatchBillToReceipt": true,
-                "manufacturer": itemRec.getValue("manufacturer"),
-                "manufacturerPartNumber": itemRec.getValue("mpn"),
+                "manufacturer": itemRec.getValue("manufacturer") || "",
+                "manufacturerPartNumber": itemRec.getValue("mpn") || "",
                 "countryOfManufacturer": {
-                    "externalId": itemRec.getValue("countryofmanufacture"),
+                    "externalId": itemRec.getValue("countryofmanufacture") || null,
                 },
                 "warehouseGroup": {
                     "externalId": null
                 },
                 "productCluster": {
-                    "externalId": itemRec.getValue("custitem_boc_product_cluster"),
+                    "externalId": itemRec.getValue("custitem_boc_product_cluster") || null,
                 },
                 "packCode": {
-                    "externalId": itemRec.getValue("custitem_boc_pack_code"),
+                    "externalId": itemRec.getValue("custitem_boc_pack_code") || null,
                 },
                 "orderMultiplePurchase": 0,
-                "minimumOrderQuantityPurchase": itemRec.getValue("custitem_boc_po_moq") * 1,
+                "minimumOrderQuantityPurchase": (itemRec.getValue("custitem_boc_po_moq") || 0) * 1,
                 "dateControl": {
-                    "externalId": itemRec.getValue("custitem_boc_date_ctrl"),
+                    "externalId": itemRec.getValue("custitem_boc_date_ctrl") || null,
                 },
                 "allocationType": {
-                    "externalId": itemRec.getValue("custitem_boc_allocation_type"),
+                    "externalId": itemRec.getValue("custitem_boc_allocation_type") || null,
                 },
                 "isFastExpiration": itemRec.getValue("custitem_boc_fast_exp"),
                 "minDaysToShip": min_days_ship?.toString(),
@@ -2393,13 +2421,13 @@ define([
                     "externalId": null
                 },
                 "hsCode": {
-                    "externalId": itemRec.getValue("custitem_boc_hscode")
+                    "externalId": itemRec.getValue("custitem_boc_hscode") || null
                 },
                 "specialHandlingIndicator": {
-                    "externalId": itemRec.getValue("custitem_boc_spec_handling")
+                    "externalId": itemRec.getValue("custitem_boc_spec_handling") || null
                 },
                 "itemStatus": {
-                    "externalId": itemRec.getValue("custitem_boc_item_status")
+                    "externalId": itemRec.getValue("custitem_boc_item_status") || null
                 },
                 "replenishmentMethod": {
                     "externalId": null
@@ -2413,42 +2441,42 @@ define([
                     "externalId": null
                 },
                 "ownTransportRebatePrice": 0,
-                "palletFraction": itemRec.getValue("custitem_boc_pallet_fraction") * 1,
+                "palletFraction": (itemRec.getValue("custitem_boc_pallet_fraction") || 0) * 1,
                 "qtyRestrictionGrouping": {
-                    "externalId": null
+                    "externalId": itemRec.getValue("custitem_scv_qty_restric_grp") || null,
                 },
                 "itemStorageCondition": {
-                    "externalId": null
+                    "externalId": itemRec.getValue("custitem_boc_item_storage_cond") || null,
                 },
                 "vatProductPostingGroup": {
                     "externalId": null
                 },
                 "cogsAccount": {
-                    "externalId": itemRec.getValue("cogsaccount")
+                    "externalId": itemRec.getValue("cogsaccount") || null
                 },
                 "assetAccount": {
-                    "externalId": itemRec.getValue("assetaccount")
+                    "externalId": itemRec.getValue("assetaccount") || null
                 },
                 "incomeAccount": {
-                    "externalId": itemRec.getValue("incomeaccount")
+                    "externalId": itemRec.getValue("incomeaccount") || null
                 },
                 "vendorReturnVarianceAccount": {
-                    "externalId": itemRec.getValue("vendreturnvarianceaccount")
+                    "externalId": itemRec.getValue("vendreturnvarianceaccount") || null
                 },
                 "customerReturnVarianceAccount": {
-                    "externalId": itemRec.getValue("custreturnvarianceaccount")
+                    "externalId": itemRec.getValue("custreturnvarianceaccount") || null
                 },
                 "exchangeRateVarianceAccount": {
-                    "externalId": itemRec.getValue("billexchratevarianceacct")
+                    "externalId": itemRec.getValue("billexchratevarianceacct") || null
                 },
                 "quantityVarianceAccount": {
-                    "externalId": itemRec.getValue("billqtyvarianceacct")
+                    "externalId": itemRec.getValue("billqtyvarianceacct") || null
                 },
                 "priceVarianceAccount": {
-                    "externalId": itemRec.getValue("billpricevarianceacct")
+                    "externalId": itemRec.getValue("billpricevarianceacct") || null
                 },
                 "gainLossAccount": {
-                    "externalId": itemRec.getValue("gainlossaccount")
+                    "externalId": itemRec.getValue("gainlossaccount") || null
                 },
                 "purchaseOrderQuantityTolerance": 0,
                 "purchaseOrderAmountTolerance": 0,
@@ -2457,7 +2485,7 @@ define([
                 "itemReceiptAmountTolerance": 0,
                 "itemReceiptQuantityDifference": 0,
                 "taxSchedule": {
-                    "externalId": itemRec.getValue("taxschedule")
+                    "externalId": itemRec.getValue("taxschedule") || null
                 },
                 "isSeasonalDemand": itemRec.getValue("seasonaldemand"),
                 "isTrackLandedCost": itemRec.getValue("tracklandedcost"),
@@ -2469,9 +2497,32 @@ define([
                 // 	"externalId": convertTypeOfItemToEcoValue(itemRec),
                 // },
                 "salesQtyCombo": {
-                    "externalId": itemRec.getValue("custitem_dm_item_sales_qty_combo"),
+                    "externalId": itemRec.getValue("custitem_dm_item_sales_qty_combo") || null,
                 },
                 "isLoosePick": itemRec.getValue("custitem_boc_is_loose_pick_item"),
+                "originSystem": itemRec.getValue("custitem_scv_origin_system"),
+                "subType": itemRec.getValue("subtype") || "",
+                "subLabel": itemRec.getValue("custitem_eco_vn_sub_label"),
+                "ItemReorderReason": {
+                    "externalId": itemRec.getValue("custitem_scv_reorder_rs") || null,
+                },
+                "customItemType": {
+                    "externalId": itemRec.getValue("custitem_scv_itemtype_linking") || null,
+                },
+                "itemSupplyModel": {
+                    "externalId": itemRec.getValue("custitem_scv_supply_model") || null,
+                },
+                "deliveryCondition": {
+                    "externalId": itemRec.getValue("custitem_boc_delivery_condition") || null,
+                },
+                "supplierLeadTime": (itemRec.getText("custitem_boc_ima_supplierleadtime") || 0) * 1,
+                "innerWeightInGram": (itemRec.getValue("custitem_scv_inner_weight") || 0) * 1,
+                "cartonWeightInGram": (itemRec.getValue("custitem_boc_item_weight_ctn") || 0) * 1,
+                "innerHeightInCm": (itemRec.getValue("custitem_scv_inner_height") || 0) * 1,
+                "innerLengthInCm": (itemRec.getValue("custitem_scv_inner_leghth") || 0) * 1,
+                "innerWidthInCm": (itemRec.getValue("custitem_scv_inner_width") || 0) * 1,
+                "innerVolumeInM3": (itemRec.getValue("custitem_scv_inner_volume") || 0) * 1,
+                "recordCreationDate": formatDateToEcoSystem(itemRec.getValue("createddate")),
 
                 "packingSpecification": itemRec.getValue("custitem_scv_pack_config_spec") || "",
                 "materialOrActiveIngredient": itemRec.getValue("custitem_scv_material_active_igd") || "",
@@ -2488,7 +2539,24 @@ define([
                 },
                 "isActive": !isinactive
             };
+
+            const arrServiceItemType = ["serviceitem", "servicesaleitem", "serviceresaleitem", "servicepurchaseitem"];
+            if (arrServiceItemType.includes(rectype)) {
+                data = { ...data, ...getDataObjServiceItem(itemRec) };
+            }
+
             return data;
+        }
+
+        const getDataObjServiceItem = (itemRec) => {
+            return {
+                "overseasPackagingDescription": "",
+                "priceLabelDescription": "",
+                "reorderReason": "",
+                "productSeasonalType": "",
+                "itemImageName": "",
+                "bcItemCategoryCode": ""
+            };
         }
 
         const getDataObjDepartment = (objRecData) => {
@@ -2703,6 +2771,13 @@ define([
             }
         }
 
+        function decodeHtml(str) {
+            return (str || "")
+                .replaceAll('&gt;', '>')
+                .replaceAll('&lt;', '<')
+                .replaceAll('&amp;', '&');
+        }
+
         const formatDateToEcoSystem = (date) => {
             if(!!date) {
                 return date.toISOString();
@@ -2731,7 +2806,7 @@ define([
             "customrecord_boc_grpcode_item_list": getDataItemHierarchy,
             "customrecord_boc_divcode_item_list": getDataItemHierarchy,
             "customrecord_boc_deptcode_item_list": getDataItemHierarchy,
-            "customrecord_boc_catcode_item_list": getDataItemHierarchy,
+            "customrecord_boc_catcode_item_list": getDataBocCateCodeItem,
             "customrecord_boc_subcatcode_itm_list": getDataItemHierarchy,
             "customrecord_boc_subclass_list": getDataItemHierarchy,
             "customrecord_boc_subclass2_item_list": getDataItemHierarchyRoot,
@@ -2753,6 +2828,10 @@ define([
 
             "assemblyitem": getDataObjItem,
             "inventoryitem": getDataObjItem,
+            "serviceitem": getDataObjItem,
+            "servicesaleitem": getDataObjItem,
+            "serviceresaleitem": getDataObjItem,
+            "servicepurchaseitem": getDataObjItem,
             "customrecord_scv_plu_barcode_no": getDataObjPLUBarcode,
             "vendor": getDataObjVendor,
             "customer": getDataObjCustomer,
@@ -2784,6 +2863,7 @@ define([
             "customrecord_scv_country_of_ori": getDataObjCountryOfOrigin,
             "customrecord_scv_item_supply_model": getDataObjItemSupplyModel,
             "customrecord_boc_qty_restrict_grp": getDataObjItemCustomRec,
+            "customrecord_scv_custom_itemtype": getDataObjItemCustomRec,
             "customrecord_boc_product_cluster": getDataObjItemCustomRec,
             "customrecord_scv_item_inspections": getDataObjItemSpections,
 

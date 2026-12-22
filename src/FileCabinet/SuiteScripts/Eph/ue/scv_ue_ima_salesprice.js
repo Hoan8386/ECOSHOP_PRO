@@ -1,4 +1,11 @@
 /**
+ * Nội dung:
+ * Key:
+ * =======================================================================================
+ *  Date                Author                  Description
+ *  11 Dec 2026         Phu Pham                Thêm chức năng set last sales price trên màn hình ima sales price from mr. Đại (https://app.clickup.com/t/3773072/86d3ztxwe)
+ */
+/**
  * @NApiVersion 2.1
  * @NScriptType UserEventScript
  */
@@ -35,6 +42,7 @@ define([
 
             if(['create', 'edit'].includes(triggerType)) {
                 commonImaSalesPrice.beforeSubmit_CalcPriceBefTax(newRec);
+                commonImaSalesPrice.beforeSubmit_SetLastSalesPrice(newRec);
             }
         }
 
