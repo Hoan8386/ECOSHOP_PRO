@@ -2,6 +2,7 @@
  *  Date                Author                  Description
  *  26 Nov 2026         Hoan Nguyen			    Init, create file. Set Container Number từ Header xuống Line (expense, item) - TH tích hợp / Import from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmjhm0)
  *  04 Dec 2026         Hoan Nguyen             Add Button 'Expense Report' tại Checks, from mrs.Ngoc(https://app.clickup.com/t/3773072/14yhnhmjt1c)
+ *  18 Dec 2026         Hoan Nguyen			    Set Mandatory theo field Landed Cost Category from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmk86g)
  */
 /**
  * @NApiVersion 2.1
@@ -39,11 +40,13 @@ define([
          * @since 2015.2
          */
         const beforeSubmit = (scriptContext) => {
-            if(runtime.executionContext == runtime.ContextType.USER_INTERFACE) return;
             let tgType = scriptContext.type;
             let newRec = scriptContext.newRecord;
             if(["create", "edit"].includes(tgType)) {
-                commonContNo.beforeSubmit_SetAllLineContNo(newRec);
+                if(runtime.executionContext != runtime.ContextType.USER_INTERFACE) {
+                    commonContNo.beforeSubmit_SetAllLineContNo(newRec);
+                }
+                commonContNo.beforeSubmit_ValidateLineContNo(newRec, ['expense']);
             }
         }
 

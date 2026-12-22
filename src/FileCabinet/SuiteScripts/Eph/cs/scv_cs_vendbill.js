@@ -1,6 +1,7 @@
 /**
  *  Date                Author                  Description
  *  26 Nov 2026         Hoan Nguyen			    Init, create file. Set Container Number từ Header xuống Line (expense, item) from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmjhm0)
+ *  18 Dec 2026         Hoan Nguyen			    Set Mandatory theo field Landed Cost Category from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmk86g)
  */
 /**
  * @NApiVersion 2.1
@@ -42,11 +43,16 @@ function(
         return true;
     }
 
+    function saveRecord(scriptContext) {
+        return commonContNo.saveRecord_ValidateLineContNo(scriptContext.currentRecord, ['expense', 'item']);
+    }
+
     return {
         pageInit: pageInit,
         fieldChanged: fieldChanged,
         lineInit: lineInit,
         validateLine: validateLine,
+        saveRecord: saveRecord,
     };
 
 });

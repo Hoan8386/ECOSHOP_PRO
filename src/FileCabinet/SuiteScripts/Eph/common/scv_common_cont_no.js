@@ -1,11 +1,13 @@
 /**
  *  Date                Author                  Description
  *  26 Nov 2026         Hoan Nguyen			    Init, create file. Set Container Number từ Header xuống Line (Bill, Check) from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmjhm0)
+ *  18 Dec 2026         Hoan Nguyen			    Set Mandatory theo field Landed Cost Category from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmk86g)
  */
 define([],
     function() {
 
         const SUBLIST_IDS = ['expense', 'item'];
+        const SUBLIST_LABELS = {expense: 'Expenses', item: 'Items', line: 'Lines'};
 
         function pageInit_SetEmptyLineContNo(curRec) {
             // Mở form (edit) -> gán luôn Container Number từ header cho line đang trống.
@@ -73,6 +75,45 @@ define([],
             curRec.setCurrentSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_cont_no', value: headerContNo, ignoreFieldChange: true});
         }
 
+        function getLinesMissingContNo(rec, sublistIds) {
+            let arrMissing = [];
+            sublistIds.forEach(function(sublistId) {
+                let lineCount = rec.getLineCount({sublistId: sublistId});
+                for(let i = 0; i < lineCount; i++) {
+                    let lcCate = rec.getSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_lc_cate', line: i});
+                    let lineContNo = rec.getSublistValue({sublistId: sublistId, fieldId: 'custcol_scv_cont_no', line: i});
+                    if(lcCate && !lineContNo) arrMissing.push({sublistId: sublistId, line: i + 1});
+                }
+            });
+            return arrMissing;
+        }
+
+        function getMessagesMissingContNo(rec, sublistIds) {
+            let arrMissing = getLinesMissingContNo(rec, sublistIds);
+
+            return sublistIds
+                .map(function(sublistId) {
+                    let arrLine = arrMissing.filter(objLine => objLine.sublistId === sublistId).map(objLine => objLine.line);
+                    return arrLine.length > 0 ? SUBLIST_LABELS[sublistId] + ' tab - line ' + arrLine.join(', ') : '';
+                })
+                .filter(message => !!message);
+        }
+
+        function saveRecord_ValidateLineContNo(curRec, sublistIds) {
+            let arrMessage = getMessagesMissingContNo(curRec, sublistIds);
+            if(arrMessage.length === 0) return true;
+
+            alert('Container Number is required when Landed Cost Category is entered:\n' + arrMessage.join('\n'));
+            return false;
+        }
+
+        function beforeSubmit_ValidateLineContNo(newRec, sublistIds) {
+            let arrMessage = getMessagesMissingContNo(newRec, sublistIds);
+            if(arrMessage.length === 0) return;
+
+            throw 'Container Number is required when Landed Cost Category is entered: ' + arrMessage.join('; ');
+        }
+
         function beforeSubmit_SetAllLineContNo(newRec) {
             setAllLineContNo(newRec);
         }
@@ -101,6 +142,8 @@ define([],
             lineInit_SetNewLineContNo: lineInit_SetNewLineContNo,
             fieldChanged_SetCurLineContNo: fieldChanged_SetCurLineContNo,
             validateLine_SetLineContNo: validateLine_SetLineContNo,
+            saveRecord_ValidateLineContNo: saveRecord_ValidateLineContNo,
             beforeSubmit_SetAllLineContNo: beforeSubmit_SetAllLineContNo,
+            beforeSubmit_ValidateLineContNo: beforeSubmit_ValidateLineContNo,
         };
     });
