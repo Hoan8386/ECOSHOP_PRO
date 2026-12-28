@@ -5,6 +5,7 @@
  *  Date                Author                  Description
  *  30 Nov 2026         Hoan Nguyen             Init: cảnh báo khi nhập Purchase Price from mrs.Quỳnh(https://app.clickup.com/t/3773072/14yhnhmjjnn)
  *  11 Dec 2026         Phu Pham                Thêm chức năng set last purchase price trên màn hình ima purchase price from mr. Đại (https://app.clickup.com/t/3773072/86d3ztxwe)
+ *  24 Dec 2026         Hoan Nguyen             Update: Cập nhật điều kiện field "Purchase Price" có decimal > 4 from mrs.T.Hoài (https://app.clickup.com/t/3773072/14yhnhmjjnn?comment=1300230000142808)
  */
 define([
     '../cons/scv_cons_ima_purprice.js',
@@ -17,7 +18,7 @@ define([
         const hasExceededDecimals = (value) => {
             if (isEmpty(value)) return false;
             let num = Number(value);
-            return Number(num.toFixed(2)) !== num;
+            return Number(num.toFixed(4)) !== num;
         };
 
         const beforeSubmit_ValidatePurPriceDecimal = (scriptContext) => {
@@ -25,7 +26,7 @@ define([
             let purPrice = newRec.getValue({fieldId: 'custrecord_scv_ima_pur_price'});
 
             if (hasExceededDecimals(purPrice)) {
-                throw 'Purchase Price allows a maximum of 2 decimal places. Please re-enter the value (example: 10.25).';
+                throw 'Purchase Price allows a maximum of 4 decimal places. Please re-enter the value (example: 10.2525).';
             }
         };
 
@@ -34,7 +35,7 @@ define([
 
             let purPrice = scriptContext.currentRecord.getValue({fieldId: 'custrecord_scv_ima_pur_price'});
             if (hasExceededDecimals(purPrice)) {
-                alert('Purchase Price allows a maximum of 2 decimal places. Please re-enter the value (example: 10.25).');
+                alert('Purchase Price allows a maximum of 4 decimal places. Please re-enter the value (example: 10.2525).');
                 return false;
             }
             return true;
@@ -43,7 +44,7 @@ define([
         const saveRecord_PurPriceDecimal = (scriptContext) => {
             let purPrice = scriptContext.currentRecord.getValue({fieldId: 'custrecord_scv_ima_pur_price'});
             if (hasExceededDecimals(purPrice)) {
-                alert('Purchase Price allows a maximum of 2 decimal places. Please re-enter the value (example: 10.25).');
+                alert('Purchase Price allows a maximum of 4 decimal places. Please re-enter the value (example: 10.2525).');
                 return false;
             }
             return true;
@@ -69,7 +70,6 @@ define([
 
         return {
             beforeSubmit_SetLastPurchasePrice,
-
             hasExceededDecimals,
             beforeSubmit_ValidatePurPriceDecimal,
             validateField_PurPriceDecimal,
