@@ -8,14 +8,16 @@
  *  Date                Author                  Description
  *  08 Dec 2026         Huy Pham                Init, create file. FDD LC01 v2 - Component trên Template Detail, from ms.Hoài(https://app.clickup.com/t/3773072/14yhnhmjxpp)
  *  08 Dec 2026         Huy Pham                FDD LC05 v4 - Estimated Landed Cost Template Validation, from ms.Hoài(https://app.clickup.com/t/3773072/14yhnhmjypb)
+ *  23 Dec 2026         Hoan Nguyen             Make Copy Estimated Landed Cost Template, from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmkbnz)
+ *  24 Dec 2026         Hoan Nguyen             Make Copy: copy thêm Template Name, from mrs.Hoài(https://app.clickup.com/t/3773072/14yhnhmkbnz?comment=1300230000142626)
  */
-define(['N/search', 'N/format', 'N/error',
+define(['N/search', 'N/format', 'N/error', 'N/record', 'N/url',
 	'../cons/scv_cons_landed_cost_allo_method.js',
 	'../cons/scv_cons_by_amt_unitprice.js',
 	'../cons/scv_cons_lc_tmpl.js',
 	'../cons/scv_cons_lc_tmpl_d.js',
 ],
-(search, format, error,
+(search, format, error, record, url,
 	constLCAlloMethod,
 	constByAmtUnitPrice,
 	constLCTmpl,
@@ -303,6 +305,65 @@ define(['N/search', 'N/format', 'N/error',
 
 	//#region User Event
 
+	const addButtonMakeCopy = (scriptContext) =>{
+		if(scriptContext.type != "view") return;
+
+		let newRec = scriptContext.newRecord;
+
+		let urlCopy = url.resolveRecord({
+			recordType: newRec.type,
+			isEditMode: true,
+			params: {scv_copy_id: newRec.id},
+		});
+
+		scriptContext.form.addButton({
+			id: "custpage_scv_btn_make_copy",
+			label: "Make Copy",
+			functionName: "window.location.assign('" + urlCopy + "');",
+		});
+	}
+
+	const copyTempBeforeLoad = (scriptContext) =>{
+		if(scriptContext.type != "create") return;
+
+		let sourceId = scriptContext.request?.parameters?.scv_copy_id;
+		if(!sourceId) return;
+
+		let newRec = scriptContext.newRecord;
+		let sourceRec = record.load({type: constLCTmpl.TYPE, id: sourceId});
+
+		[
+			"custrecord_scv_elct_fr_dte",
+			"custrecord_scv_elct_to_dte",
+			"custrecord_scv_elct_sub",
+			"custrecord_scv_elct_vendor",
+			"custrecord_scv_elct_currency",
+			"custrecord_scv_elct_name",
+		].forEach(_fieldId =>{
+			newRec.setValue({fieldId: _fieldId, value: sourceRec.getValue(_fieldId)});
+		});
+
+		let sizeSublist = sourceRec.getLineCount({sublistId: SUBLIST_DETAIL});
+		for(let i = 0; i < sizeSublist; i++){
+			newRec.insertLine({sublistId: SUBLIST_DETAIL, line: i});
+
+			[
+				"custrecord_scv_elct_cost_cate_d",
+				"custrecord_scv_elct_amt_rate_d",
+				"custrecord_scv_elct_allo_method_d",
+				"custrecord_scv_elct_loc_d",
+				"custrecord_scv_elct_rate_d",
+				"custrecord_scv_elct_amt_d",
+				"custrecord_scv_elct_component_d",
+			].forEach(_fieldId =>{
+				let value = sourceRec.getSublistValue({sublistId: SUBLIST_DETAIL, fieldId: _fieldId, line: i});
+				if(value === "" || value === null || value === undefined) return;
+
+				newRec.setSublistValue({sublistId: SUBLIST_DETAIL, fieldId: _fieldId, line: i, value: value});
+			});
+		}
+	}
+
 	/**
 	 * Lấy giá trị field của record đang lưu; xedit chỉ có field vừa sửa => lookup giá trị cũ của các field còn lại
 	 * @param {Object} _objFieldType {fieldId: "select" | "multiselect" | "date" | "checkbox" | "text"}
@@ -454,6 +515,8 @@ define(['N/search', 'N/format', 'N/error',
 		getComponentsOfMethod,
 		setComponentByMethodChanged,
 		setComponentBeforeSubmit,
+		addButtonMakeCopy,
+		copyTempBeforeLoad,
 		disableSublistDetailFieldByCalType,
 		clearSublistDetailAmtRateByCalType,
 		validateSublistDetailLineR1R2,
